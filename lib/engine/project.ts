@@ -80,7 +80,7 @@ function core(world: World, state: DropState): DropCore {
     status,
     currentPriceCents: currentPriceCents(drop.tiers, count),
     holdCents: holdCents(drop.tiers),
-    next: nxt ? { minUnits: nxt.minUnits, priceCents: nxt.priceCents, unitsAway: nxt.minUnits - count } : null,
+    next: nxt && (status === "live" || status === "pending") ? { minUnits: nxt.minUnits, priceCents: nxt.priceCents, unitsAway: nxt.minUnits - count } : null,
     closesAt: drop.closesAt,
     msLeft: Math.max(0, drop.closesAt - now),
     service: { startsAt: drop.service.startsAt, endsAt: drop.service.endsAt },
@@ -254,7 +254,7 @@ export function managerDashboard(world: World, buildingId: string): ManagerDashb
   closed.sort((a, x) => x.closesAt - a.closesAt);
   return {
     building: { id: b.id, name: b.name, slug: b.slug, address: b.address, city: b.city, units: b.units, managerName: b.managerName, joinCode: b.joinCode },
-    residentsOnHallway: world.catalog.residents.filter((r) => r.buildingId === buildingId).length,
+    residentsOnHallway: b.signedUp,
     pending,
     live,
     closed,
@@ -342,6 +342,12 @@ export interface DraftPreview {
   /** What the vendor would earn if the drop closed exactly at each tier threshold, and at capacity. */
   atTiers: MoneyStatement[];
   atCapacity: MoneyStatement | null;
+  /**
+   * Aligned with atTiers: the statement one unit short of each tier above the goal (priced at the
+   * tier below), and whether reaching the tier lowers gross (the "revenue cliff"). null for the
+   * goal tier, or when one unit short is itself the previous tier's threshold.
+   */
+  belowTiers: ({ statement: MoneyStatement; cliff: boolean } | null)[];
 }
 
 export function previewDraft(world: World, draft: DropDraft): DraftPreview {
@@ -351,5 +357,12 @@ export function previewDraft(world: World, draft: DropDraft): DraftPreview {
   const atTiers = tiersOk ? draft.tiers.map((t) => statement(t.minUnits, t.priceCents)) : [];
   const atCapacity =
     tiersOk && !errors.maxUnits ? statement(draft.maxUnits, reachedTier(draft.tiers, draft.maxUnits)!.priceCents) : null;
-  return { errors, atTiers, atCapacity };
+  const belowTiers = atTiers.map((at, i) => {
+    if (i === 0) return null;
+    const units = draft.tiers[i].minUnits - 1;
+    if (units === draft.tiers[i - 1].minUnits) return null;
+    const below = statement(units, draft.tiers[i - 1].priceCents);
+    return { statement: below, cliff: below.grossCents > at.grossCents };
+  });
+  return { errors, atTiers, atCapacity, belowTiers };
 }

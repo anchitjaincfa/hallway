@@ -59,6 +59,19 @@ export function worldOf(state: Persisted): World {
   return fold(CATALOG, SEED, state.userEvents, state.nowMs);
 }
 
+const UNREADABLE = "Saved demo data was unreadable, so the demo was reset.";
+
+/** Load + fold, never throwing: malformed events that crash the fold reset the demo (SPEC §3). */
+export function safeSnapshot(raw: string | null): { state: Persisted; world: World; notice: string | null; rewrite: boolean } {
+  const { state, notice } = load(raw);
+  try {
+    return { state, world: worldOf(state), notice, rewrite: notice !== null };
+  } catch {
+    const fresh = freshState();
+    return { state: fresh, world: worldOf(fresh), notice: UNREADABLE, rewrite: true };
+  }
+}
+
 export function seed(): HallwayEvent[] {
   return SEED;
 }
@@ -79,9 +92,9 @@ export class HallwayStore {
     } catch {
       this.storage = null;
     }
-    const { state, notice } = load(raw);
-    this.snapshot = { persisted: state, world: worldOf(state), notice };
-    if (notice) this.write(state);
+    const { state, world, notice, rewrite } = safeSnapshot(raw);
+    this.snapshot = { persisted: state, world, notice };
+    if (rewrite) this.write(state);
   }
 
   subscribe = (l: Listener) => {
@@ -93,8 +106,8 @@ export class HallwayStore {
 
   /** Another tab changed the demo: adopt its state instead of overwriting it later. */
   reloadFromStorage(raw: string | null) {
-    const { state } = load(raw);
-    this.snapshot = { persisted: state, world: worldOf(state), notice: null };
+    const { state, world, notice } = safeSnapshot(raw);
+    this.snapshot = { persisted: state, world, notice };
     this.emit();
   }
 

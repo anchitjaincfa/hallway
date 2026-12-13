@@ -58,6 +58,8 @@ img, svg { max-width: 100%; }
 /* A plain secondary line above a title (no uppercase kicker styling, by design). */
 .eyebrow { font-size: 0.875rem; color: var(--muted); margin: 0 0 0.25rem; }
 .lede { font-size: 1.125rem; color: var(--muted); max-width: 46rem; }
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 10; background: var(--surface); color: var(--accent); padding: 0.5rem 1rem; border: 2px solid var(--accent); }
+.skip-link:focus { left: 1rem; top: 0.5rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Cards */

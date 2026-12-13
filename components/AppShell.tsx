@@ -16,7 +16,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   return (
     <>
-      <a href="#main" className="visually-hidden">
+      <a href="#main" className="skip-link">
         Skip to content
       </a>
       <header className="shell-header">
