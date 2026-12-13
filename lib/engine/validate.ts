@@ -105,3 +105,6 @@ export function validateDropDraft(draft: DropDraft, building: Building | undefin
 export function isValid(errors: FieldErrors): boolean {
   return Object.keys(errors).length === 0;
 }
+
+/** For copy: "7 days". */
+export const MAX_WINDOW_DAYS = MAX_WINDOW_MS / (24 * 60 * 60 * 1000);

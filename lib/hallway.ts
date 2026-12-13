@@ -23,7 +23,7 @@ export type { Category, Cents, DropDraft, DropStatus, Ms, Result, ServiceWindow,
 export type { FieldErrors, DraftField } from "./engine/validate";
 export type { CreateDropResult } from "./engine/commands";
 
-export { formatCents, parseDollars, PLATFORM_FEE_BPS } from "./engine/money";
+export { formatCents, parseDollars, PLATFORM_FEE_BPS, PLATFORM_FEE_LABEL } from "./engine/money";
 export {
   DAY,
   DEMO_START,
@@ -38,7 +38,7 @@ export {
   toPacificLocal,
 } from "./engine/time";
 export { DEMO_CARD_DECLINED, DEMO_CARD_OK } from "./engine/cards";
-export { MAX_TIERS } from "./engine/validate";
+export { MAX_TIERS, MAX_WINDOW_DAYS } from "./engine/validate";
 
 export const BRAND = { name: "Hallway", tagline: "Group rates for the people down the hall." } as const;
 

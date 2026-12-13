@@ -38,3 +38,6 @@ export function parseDollars(input: string): Cents | null {
   const [whole, frac = ""] = cleaned.split(".");
   return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
 }
+
+/** "8%", for copy. Derived from PLATFORM_FEE_BPS so the text can never drift from the math. */
+export const PLATFORM_FEE_LABEL = `${PLATFORM_FEE_BPS / 100}%`;
