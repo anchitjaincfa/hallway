@@ -24,8 +24,8 @@ export default defineConfig([
   ...nextTypeScript,
   {
     // Everything except the domain itself, tests and config is UI and must use the facade.
-    files: ["**/*.{ts,tsx,js,jsx,mjs}"],
-    ignores: ["lib/**", "tests/**", "*.config.{ts,mts,mjs,js}"],
+    files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    ignores: ["lib/engine/**", "lib/seed.ts", "lib/store.ts", "lib/hallway.ts", "lib/useHallway.ts", "tests/**", "*.config.{ts,mts,mjs,js}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -36,6 +36,11 @@ export default defineConfig([
         "error",
         {
           selector: "ImportExpression[source.value=/lib.(engine|seed|store)\\b/]",
+          message: BOUNDARY_MESSAGE,
+        },
+        {
+          // A template-literal import path can't be checked statically, so UI code may not use one.
+          selector: "ImportExpression > TemplateLiteral.source",
           message: BOUNDARY_MESSAGE,
         },
       ],
