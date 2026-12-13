@@ -26,6 +26,18 @@ test("succeeded window wash shows the final statement and a 12-stop sheet", asyn
   await expect(sheet.locator("tbody tr")).toHaveCount(12);
   await expect(sheet).toContainText("3B");
   await expect(sheet).toContainText("9:00 AM");
+  // SPEC §10.3, literally: units by floor then letter, round-robin to 2 crews, 45-minute slots.
+  const times = ["9:00 AM", "9:45 AM", "10:30 AM", "11:15 AM", "12:00 PM", "12:45 PM"];
+  const crews = [
+    ["Crew 1", ["3B", "7F", "10C", "13H", "15B", "17B"]],
+    ["Crew 2", ["7A", "7G", "13E", "14H", "16E", "17F"]],
+  ] as const;
+  for (const [i, [caption, units]] of crews.entries()) {
+    const table = sheet.locator("table").nth(i);
+    await expect(table.locator("caption")).toHaveText(caption);
+    await expect(table.locator("tbody tr td:nth-child(1)")).toHaveText([...units]);
+    await expect(table.locator("tbody tr td:nth-child(2)")).toHaveText(times);
+  }
   await expect(page.getByRole("button", { name: "Print stop sheet" })).toBeVisible();
 });
 
@@ -37,6 +49,35 @@ test("live deep clean projects today's numbers and shows no unit labels", async 
   await expect(page.getByTestId("vendor-fee")).toHaveText("$95.92");
   await expect(page.getByTestId("vendor-payout")).toHaveText("$1,103.08");
   await expect(page.getByTestId("stop-sheet")).toHaveCount(0);
+  const text = await page.locator("body").innerText();
+  expect(text).not.toMatch(/\b\d{1,2}[A-H]\b/);
+});
+
+test("demo control adds three neighbors to a live drop", async ({ page }) => {
+  await page.goto("/vendor/d/d-deepclean");
+  await expect(page.getByTestId("vendor-count")).toHaveText("11");
+  await page.getByTestId("demo-add-neighbors").click();
+  await expect(page.getByTestId("vendor-count")).toHaveText("14");
+  await expect(page.getByText("3 neighbors joined.")).toBeVisible();
+  // 14 × $109, still from the projection.
+  await expect(page.getByTestId("vendor-gross")).toHaveText("$1,526.00");
+  await page.goto("/vendor");
+  await expect(page.getByTestId("vendor-drop-d-deepclean").getByTestId("drop-count")).toHaveText("14");
+});
+
+test("missed drop says nobody paid and shows no stop sheet or unit labels", async ({ page }) => {
+  await page.goto("/vendor/d/d-linden-clean");
+  await expect(page.getByTestId("vendor-drop-status")).toHaveText("Open");
+  // Next deadlines from the demo start: produce box (Wed 8 PM), then Linden Court (Thu 10 PM).
+  await page.getByTestId("clock-jump-close").click();
+  await expect(page.getByTestId("clock-now")).toHaveText("Wed, Dec 16, 8:00 PM");
+  await page.getByTestId("clock-jump-close").click();
+  await expect(page.getByTestId("clock-now")).toHaveText("Thu, Dec 17, 10:00 PM");
+  await expect(page.getByTestId("vendor-drop-status")).toHaveText("Goal missed");
+  await expect(page.getByTestId("vendor-missed")).toContainText("Goal missed. No one was charged and there is no service visit.");
+  await expect(page.getByTestId("stop-sheet")).toHaveCount(0);
+  await expect(page.getByTestId("vendor-gross")).toHaveCount(0);
+  await expect(page.getByTestId("demo-add-neighbors")).toHaveCount(0);
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/\b\d{1,2}[A-H]\b/);
 });

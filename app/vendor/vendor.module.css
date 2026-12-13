@@ -161,6 +161,7 @@
 }
 
 .cliff {
+  /* Same warm border as .callout-warn in globals.css; there is no token for it and tokens are frozen. */
   border-color: #f0d9a6;
   background: var(--warn-bg);
   color: var(--warn-ink);

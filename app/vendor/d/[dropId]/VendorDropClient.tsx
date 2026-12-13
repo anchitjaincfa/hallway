@@ -19,6 +19,7 @@ import {
   type VendorDropView,
 } from "@/lib/hallway";
 import type { Hallway } from "@/lib/useHallway";
+import { plural } from "../../plural";
 import styles from "../../vendor.module.css";
 
 // M3 owner: Agent C.
@@ -78,7 +79,7 @@ function Statement({ s, title, note }: { s: MoneyStatement; title: string; note:
         <tbody>
           <tr>
             <th scope="row">
-              {s.units} units at {formatCents(s.priceCents)}
+              {plural(s.units, "unit")} at {formatCents(s.priceCents)}
             </th>
             <td data-testid="vendor-gross">{formatCents(s.grossCents)}</td>
           </tr>
@@ -165,7 +166,7 @@ function AddNeighbors({ h, dropId }: { h: Hallway; dropId: string }) {
           data-testid="demo-add-neighbors"
           onClick={() => {
             const r = h.demo.addNeighbors(dropId, 3);
-            setMessage(r.ok ? `${r.value} ${r.value === 1 ? "neighbor" : "neighbors"} joined.` : r.error);
+            setMessage(r.ok ? `${plural(r.value, "neighbor")} joined.` : r.error);
           }}
         >
           Add 3 neighbors (demo)
@@ -210,16 +211,16 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
               <div>
                 <dt>Joined</dt>
                 <dd>
-                  <span data-testid="vendor-count">{drop.count}</span> units
+                  <span data-testid="vendor-count">{drop.count}</span> {drop.count === 1 ? "unit" : "units"}
                 </dd>
               </div>
               <div>
                 <dt>Goal</dt>
-                <dd>{drop.goal} units</dd>
+                <dd>{plural(drop.goal, "unit")}</dd>
               </div>
               <div>
                 <dt>Capacity</dt>
-                <dd>{drop.maxUnits} units</dd>
+                <dd>{plural(drop.maxUnits, "unit")}</dd>
               </div>
               <div>
                 <dt>Deadline</dt>
@@ -235,7 +236,7 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
               <div>
                 <dt>Crew plan</dt>
                 <dd>
-                  {drop.service.slotMinutes} min per unit · {drop.service.crews} {drop.service.crews === 1 ? "crew" : "crews"}
+                  {drop.service.slotMinutes} min per unit · {plural(drop.service.crews, "crew")}
                 </dd>
               </div>
             </dl>
@@ -269,8 +270,8 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
           )}
           {drop.status === "missed" && (
             <p className="callout" data-testid="vendor-missed">
-              Goal missed. No one was charged and there is no service visit. {drop.count} of {drop.goal} units were in at the
-              deadline.
+              Goal missed. No one was charged and there is no service visit. {drop.count} of {plural(drop.goal, "unit")}{" "}
+              {drop.count === 1 ? "was" : "were"} in at the deadline.
             </p>
           )}
           {drop.status === "pending" && (

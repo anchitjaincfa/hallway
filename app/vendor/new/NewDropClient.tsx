@@ -22,6 +22,7 @@ import {
   type MoneyStatement,
 } from "@/lib/hallway";
 import type { Hallway } from "@/lib/useHallway";
+import { plural } from "../plural";
 import styles from "../vendor.module.css";
 
 // M3 owner: Agent C.
@@ -107,13 +108,19 @@ function toDraft(f: FormState): DropDraft {
   };
 }
 
-/** Matches the error markup of <Field>, for groups of inputs (tiers, service day). */
+/**
+ * Matches the error markup of <Field>, for groups of inputs (tiers, service day). The live region
+ * stays mounted so screen readers announce the message when it appears.
+ */
 function GroupError({ name, error }: { name: DraftField; error?: string }) {
-  if (!error) return null;
   return (
-    <span className="field-error" id={`${name}-error`} role="alert" data-testid={`field-error-${name}`}>
-      {error}
-    </span>
+    <div aria-live="polite">
+      {error && (
+        <span className="field-error" id={`${name}-error`} data-testid={`field-error-${name}`}>
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -124,6 +131,7 @@ function NewDropForm({ h }: { h: Hallway }) {
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [createErrors, setCreateErrors] = useState<FieldErrors>({});
+  const [busy, setBusy] = useState(false);
 
   const buildings = h.vendor.buildings();
   const building = buildings.find((b) => b.id === form.buildingId);
@@ -154,9 +162,12 @@ function NewDropForm({ h }: { h: Hallway }) {
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     setSubmitted(true);
     const r = h.vendor.create(draft);
     if (r.ok) {
+      // The drop exists now; a second click must not post it twice while we navigate.
+      setBusy(true);
       router.push(`/vendor/d/${r.dropId}`);
       return;
     }
@@ -270,6 +281,7 @@ function NewDropForm({ h }: { h: Hallway }) {
                     value={t.units}
                     aria-invalid={invalid("tiers")}
                     onChange={(e) => updateTier(t.key, { units: e.target.value })}
+                    aria-describedby={describedBy("tiers") ?? "tiers-hint"}
                     onBlur={touch("tiers")}
                   />
                 </div>
@@ -282,6 +294,7 @@ function NewDropForm({ h }: { h: Hallway }) {
                     value={t.price}
                     aria-invalid={invalid("tiers")}
                     onChange={(e) => updateTier(t.key, { price: e.target.value })}
+                    aria-describedby={describedBy("tiers") ?? "tiers-hint"}
                     onBlur={touch("tiers")}
                   />
                 </div>
@@ -350,6 +363,7 @@ function NewDropForm({ h }: { h: Hallway }) {
                   value={form.serviceStart}
                   aria-invalid={invalid("service")}
                   onChange={(e) => update({ serviceStart: e.target.value })}
+                  aria-describedby={describedBy("service") ?? "service-hint"}
                   onBlur={touch("service")}
                 />
               </Field>
@@ -361,6 +375,7 @@ function NewDropForm({ h }: { h: Hallway }) {
                   value={form.serviceEnd}
                   aria-invalid={invalid("service")}
                   onChange={(e) => update({ serviceEnd: e.target.value })}
+                  aria-describedby={describedBy("service") ?? "service-hint"}
                   onBlur={touch("service")}
                 />
               </Field>
@@ -372,6 +387,7 @@ function NewDropForm({ h }: { h: Hallway }) {
                   value={form.slotMinutes}
                   aria-invalid={invalid("service")}
                   onChange={(e) => update({ slotMinutes: e.target.value })}
+                  aria-describedby={describedBy("service") ?? "service-hint"}
                   onBlur={touch("service")}
                 />
               </Field>
@@ -383,6 +399,7 @@ function NewDropForm({ h }: { h: Hallway }) {
                   value={form.crews}
                   aria-invalid={invalid("service")}
                   onChange={(e) => update({ crews: e.target.value })}
+                  aria-describedby={describedBy("service") ?? "service-hint"}
                   onBlur={touch("service")}
                 />
               </Field>
@@ -399,14 +416,14 @@ function NewDropForm({ h }: { h: Hallway }) {
           </div>
 
           <div className="row">
-            <button type="submit" className="btn btn-primary" data-testid="create-submit">
-              Send to the building manager
+            <button type="submit" className="btn btn-primary" data-testid="create-submit" disabled={busy}>
+              {busy ? "Sending…" : "Send to the building manager"}
             </button>
             <span className="muted small">It stays hidden from residents until the manager approves it.</span>
           </div>
         </form>
 
-        <PreviewPanel h={h} draft={draft} preview={preview} />
+        <PreviewPanel preview={preview} />
       </div>
     </div>
   );
@@ -421,12 +438,11 @@ function StatementLine({ s }: { s: MoneyStatement }) {
 }
 
 /**
- * What the vendor would earn at each tier threshold and at capacity. Every number is from
- * h.vendor.preview. The "one unit short" line previews a copy of the draft that stops at the
- * previous tier with capacity one below this tier, so the engine prices the revenue cliff.
+ * What the vendor would earn at each tier threshold, one unit short of each higher tier (the
+ * revenue cliff), and at capacity. Every number and the cliff flag come from h.vendor.preview.
  */
-function PreviewPanel({ h, draft, preview }: { h: Hallway; draft: DropDraft; preview: DraftPreview }) {
-  const { atTiers, atCapacity } = preview;
+function PreviewPanel({ preview }: { preview: DraftPreview }) {
+  const { atTiers, atCapacity, belowTiers } = preview;
   return (
     <aside className={`card stack-sm ${styles.preview}`} aria-labelledby="preview-title" data-testid="draft-preview">
       <h2 id="preview-title">What you&apos;d earn</h2>
@@ -441,24 +457,20 @@ function PreviewPanel({ h, draft, preview }: { h: Hallway; draft: DropDraft; pre
       ) : (
         <ul className={styles.previewList}>
           {atTiers.map((s, i) => {
-            const short =
-              i > 0
-                ? h.vendor.preview({ ...draft, tiers: draft.tiers.slice(0, i), maxUnits: draft.tiers[i].minUnits - 1 }).atCapacity
-                : null;
-            const showShort = short !== null && short.units !== atTiers[i - 1].units;
-            const cliff = showShort && short.grossCents > s.grossCents;
+            const below = belowTiers[i] ?? null;
             return (
               <li key={i} className="stack-sm">
-                {showShort && short && (
-                  <div className={`${styles.previewItem} ${cliff ? styles.cliff : ""}`} data-testid={`preview-short-${i + 1}`}>
+                {below && (
+                  <div className={`${styles.previewItem} ${below.cliff ? styles.cliff : ""}`} data-testid={`preview-short-${i + 1}`}>
                     <p>
-                      <strong>If {short.units} units join</strong>, residents pay {formatCents(short.priceCents)} each.
+                      <strong>If {plural(below.statement.units, "unit")} join</strong>, residents pay{" "}
+                      {formatCents(below.statement.priceCents)} each.
                     </p>
-                    <StatementLine s={short} />
-                    {cliff && (
+                    <StatementLine s={below.statement} />
+                    {below.cliff && (
                       <p>
                         Heads up: one more unit unlocks the lower price for everyone, and your gross goes down. Check that the
-                        tier below is worth it.
+                        next tier is worth it.
                       </p>
                     )}
                   </div>
@@ -466,7 +478,7 @@ function PreviewPanel({ h, draft, preview }: { h: Hallway; draft: DropDraft; pre
                 <div className={styles.previewItem} data-testid={`preview-tier-${i + 1}`}>
                   <p>
                     <strong>
-                      If {s.units} units join{i === 0 ? " (the goal)" : ""}
+                      If {plural(s.units, "unit")} join{i === 0 ? " (the goal)" : ""}
                     </strong>
                     , residents pay {formatCents(s.priceCents)} each.
                   </p>
@@ -478,7 +490,7 @@ function PreviewPanel({ h, draft, preview }: { h: Hallway; draft: DropDraft; pre
           {atCapacity && (
             <li className={styles.previewItem} data-testid="preview-capacity">
               <p>
-                <strong>If it fills all {atCapacity.units} spots</strong>, residents pay {formatCents(atCapacity.priceCents)} each.
+                <strong>If it fills all {plural(atCapacity.units, "spot")}</strong>, residents pay {formatCents(atCapacity.priceCents)} each.
               </p>
               <StatementLine s={atCapacity} />
             </li>
@@ -486,7 +498,7 @@ function PreviewPanel({ h, draft, preview }: { h: Hallway; draft: DropDraft; pre
         </ul>
       )}
       <p className="muted small" style={{ margin: 0 }}>
-        {atTiers.length > 0 ? `Below ${atTiers[0].units} units` : "Below the goal"}, nobody is charged and you don&apos;t visit.
+        {atTiers.length > 0 ? `Below ${plural(atTiers[0].units, "unit")}` : "Below the goal"}, nobody is charged and you don&apos;t visit.
       </p>
     </aside>
   );
