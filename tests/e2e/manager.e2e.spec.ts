@@ -163,7 +163,6 @@ test("the unit-label pattern is a working tripwire", async ({ page }) => {
   await page.goto("/me");
   await expect(page.locator("main h1")).toBeVisible();
   const meText = await page.locator("main").innerText();
-  test.skip(!meText.includes("4B"), "The /me page does not render the unit label yet.");
   expect(meText).toMatch(UNIT_LABEL);
 });
 
