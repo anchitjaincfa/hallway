@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Field } from "@/components/Field";
 import { PriceLadder } from "@/components/PriceLadder";
 import { StatusPill } from "@/components/StatusPill";
@@ -12,8 +12,12 @@ import styles from "./manager.module.css";
 export function PendingDropCard({ h, drop, onStatus }: { h: Hallway; drop: ManagerDropView; onStatus: (s: string) => void }) {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [declineError, setDeclineError] = useState<string | null>(null);
+  // Errors are stamped with the demo time they happened at and hidden once the clock moves.
+  const [approveErr, setApproveErr] = useState<{ text: string; at: number } | null>(null);
+  const [declineErr, setDeclineErr] = useState<{ text: string; at: number } | null>(null);
+  const declineButton = useRef<HTMLButtonElement>(null);
+  const error = approveErr && approveErr.at === h.now ? approveErr.text : null;
+  const declineError = declineErr && declineErr.at === h.now ? declineErr.text : null;
   const reasonId = `decline-reason-${drop.id}`;
   const approveHintId = `approve-hint-${drop.id}`;
 
@@ -22,7 +26,7 @@ export function PendingDropCard({ h, drop, onStatus }: { h: Hallway; drop: Manag
     if (r.ok) {
       onStatus(`Approved "${drop.title}". Residents can see it now and join until ${formatDateTime(drop.closesAt)}.`);
     } else {
-      setError(r.error);
+      setApproveErr({ text: r.error, at: h.now });
     }
   };
 
@@ -32,7 +36,7 @@ export function PendingDropCard({ h, drop, onStatus }: { h: Hallway; drop: Manag
     if (r.ok) {
       onStatus(`Declined "${drop.title}". ${drop.vendorName} will see the reason you gave.`);
     } else {
-      setDeclineError(r.error);
+      setDeclineErr({ text: r.error, at: h.now });
     }
   };
 
@@ -88,13 +92,14 @@ export function PendingDropCard({ h, drop, onStatus }: { h: Hallway; drop: Manag
           <button
             type="button"
             className="btn btn-secondary"
+            ref={declineButton}
             data-testid={`decline-${drop.id}`}
             disabled={!drop.canDecline.ok}
             aria-expanded={declining}
             aria-controls={`decline-form-${drop.id}`}
             onClick={() => {
               setDeclining((v) => !v);
-              setDeclineError(null);
+              setDeclineErr(null);
             }}
           >
             Decline
@@ -123,6 +128,7 @@ export function PendingDropCard({ h, drop, onStatus }: { h: Hallway; drop: Manag
                 id={reasonId}
                 className="textarea"
                 data-testid="decline-reason"
+                autoFocus
                 value={reason}
                 maxLength={200}
                 aria-invalid={declineError ? true : undefined}
@@ -134,7 +140,16 @@ export function PendingDropCard({ h, drop, onStatus }: { h: Hallway; drop: Manag
               <button type="submit" className="btn btn-danger" data-testid="decline-submit">
                 Decline this drop
               </button>
-              <button type="button" className="btn btn-ghost" onClick={() => setDeclining(false)}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                data-testid={`decline-cancel-${drop.id}`}
+                onClick={() => {
+                  setDeclining(false);
+                  setDeclineErr(null);
+                  declineButton.current?.focus();
+                }}
+              >
                 Cancel
               </button>
             </div>

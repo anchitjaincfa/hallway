@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { MountGate } from "@/components/MountGate";
 import { DropCard } from "@/components/DropCard";
 import { EmptyState, Stat } from "@/components/States";
@@ -16,13 +16,17 @@ export default function ManagerClient() {
 }
 
 function Dashboard({ h }: { h: Hallway }) {
-  const [status, setStatus] = useState("");
+  // A result message belongs to the moment it was produced: it hides once the clock moves or the
+  // building changes, so it can never describe a state that is no longer on screen.
+  const [status, setStatus] = useState<{ text: string; at: number; buildingId: string } | null>(null);
+  const pendingHeading = useRef<HTMLHeadingElement>(null);
   const dash = h.manager.dashboard();
   const buildings = h.manager.buildings();
+  const statusText = status && status.at === h.now && status.buildingId === h.manager.buildingId ? status.text : "";
 
-  const onBuildingChange = (id: string) => {
-    setStatus("");
-    h.manager.setBuilding(id);
+  const onStatus = (text: string) => {
+    setStatus({ text, at: h.now, buildingId: h.manager.buildingId });
+    pendingHeading.current?.focus();
   };
 
   return (
@@ -44,7 +48,10 @@ function Dashboard({ h }: { h: Hallway }) {
             className="select"
             data-testid="manager-building-select"
             value={h.manager.buildingId}
-            onChange={(e) => onBuildingChange(e.target.value)}
+            onChange={(e) => {
+              setStatus(null);
+              h.manager.setBuilding(e.target.value);
+            }}
           >
             {buildings.map((b) => (
               <option key={b.id} value={b.id}>
@@ -52,7 +59,7 @@ function Dashboard({ h }: { h: Hallway }) {
               </option>
             ))}
           </select>
-          <span className="field-hint">The demo lets you manage any of the three buildings.</span>
+          <span className="field-hint">You can manage any building in the demo.</span>
         </div>
       </section>
 
@@ -61,16 +68,26 @@ function Dashboard({ h }: { h: Hallway }) {
         only see a drop after you approve it.
       </p>
 
-      <p role="status" aria-live="polite" className={status ? "callout callout-good" : "visually-hidden"} data-testid="manager-status">
-        {status}
+      <p role="status" aria-live="polite" className={statusText ? "callout callout-good" : "visually-hidden"} data-testid="manager-status">
+        {statusText}
       </p>
 
-      {dash ? <DashboardBody h={h} dash={dash} onStatus={setStatus} /> : <EmptyState title="That building isn't in this demo" />}
+      {dash ? <DashboardBody h={h} dash={dash} onStatus={onStatus} pendingHeading={pendingHeading} /> : <EmptyState title="That building isn't in this demo" />}
     </div>
   );
 }
 
-function DashboardBody({ h, dash, onStatus }: { h: Hallway; dash: ManagerDashboard; onStatus: (s: string) => void }) {
+function DashboardBody({
+  h,
+  dash,
+  onStatus,
+  pendingHeading,
+}: {
+  h: Hallway;
+  dash: ManagerDashboard;
+  onStatus: (s: string) => void;
+  pendingHeading: RefObject<HTMLHeadingElement | null>;
+}) {
   const { stats } = dash;
   return (
     <>
@@ -79,7 +96,7 @@ function DashboardBody({ h, dash, onStatus }: { h: Hallway; dash: ManagerDashboa
           Building numbers
         </h2>
         <div className={`card ${styles.stats}`}>
-          <Stat label="Residents on Hallway" value={dash.residentsOnHallway} testId="manager-stat-residents" />
+          <Stat label="Households signed up" value={dash.residentsOnHallway} testId="manager-stat-residents" />
           <Stat label="Open drops" value={stats.liveDrops} testId="manager-stat-live" />
           <Stat label="Units joined in open drops" value={stats.unitsInLiveDrops} testId="manager-stat-units" />
           <Stat
@@ -94,7 +111,9 @@ function DashboardBody({ h, dash, onStatus }: { h: Hallway; dash: ManagerDashboa
 
       <section className="stack" aria-labelledby="pending-title" data-testid="manager-pending">
         <div>
-          <h2 id="pending-title">Waiting for your approval</h2>
+          <h2 id="pending-title" ref={pendingHeading} tabIndex={-1} data-testid="manager-pending-title">
+            Waiting for your approval
+          </h2>
           <p className="muted">
             Vendors post a drop for your building, and it stays hidden from residents until you approve it. You can
             approve until an hour before the deadline.
@@ -148,7 +167,8 @@ function ClosedOutcome({ drop }: { drop: ManagerDropView }) {
   } else if (drop.status === "expired") {
     text = "Expired before anyone approved it. Residents never saw it.";
   } else if (drop.outcome?.kind === "succeeded" && drop.outcome.finalPriceCents !== null) {
-    text = `Reached goal: ${drop.outcome.units} units at ${formatCents(drop.outcome.finalPriceCents, { compact: true })}. Residents saved ${formatCents(drop.outcome.residentSavingsCents, { compact: true })}.`;
+    text = `Reached its goal. ${drop.outcome.units} units paid ${formatCents(drop.outcome.finalPriceCents, { compact: true })} each.`;
+    detail = `Residents saved ${formatCents(drop.outcome.residentSavingsCents, { compact: true })} together.`;
   } else if (drop.outcome?.kind === "missed") {
     text = "Goal missed. No one was charged.";
     detail = `${drop.outcome.units} of ${drop.goal} units joined.`;

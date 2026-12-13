@@ -19,6 +19,7 @@ test("Calloway header and stats come from the seed", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Calloway");
   await expect(page.getByText("Managed by Marisol Ortega")).toBeVisible();
   await expect(page.getByTestId("manager-stat-savings")).toHaveText(/^\$450(\.00)?$/);
+  await expect(page.getByTestId("manager-stat-residents")).toHaveText("143");
   await expect(page.getByTestId("manager-stat-live")).toHaveText("2");
   await expect(page.getByTestId("manager-stat-units")).toHaveText("17");
   await expect(page.getByTestId("manager-stat-succeeded")).toHaveText("1");
@@ -29,8 +30,12 @@ test("Calloway header and stats come from the seed", async ({ page }) => {
   await expect(pending.getByText("Fold & Fetch Laundry")).toBeVisible();
 
   const closed = page.getByTestId("manager-closed");
-  await expect(closed.getByTestId("manager-outcome-d-biketune")).toHaveText("Reached goal: 18 units at $45. Residents saved $450.");
-  await expect(closed.getByTestId("manager-outcome-d-piebox")).toContainText("Goal missed. No one was charged.");
+  const bike = closed.getByTestId("manager-outcome-d-biketune");
+  await expect(bike.locator("p").nth(0)).toHaveText("Reached its goal. 18 units paid $45 each.");
+  await expect(bike.locator("p").nth(1)).toHaveText("Residents saved $450 together.");
+  const pie = closed.getByTestId("manager-outcome-d-piebox");
+  await expect(pie.locator("p").nth(0)).toHaveText("Goal missed. No one was charged.");
+  await expect(pie.locator("p").nth(1)).toHaveText("7 of 12 units joined.");
   await expect(page.getByTestId("manager-join-code")).toHaveText("CALLOWAY-410");
   await expect(page.getByTestId("manager-blurb")).toHaveValue(/\/b\/calloway with the building code CALLOWAY-410\.$/);
 });
@@ -39,6 +44,7 @@ test("approving a drop opens it to residents", async ({ page }) => {
   await openManager(page);
   await page.getByTestId("approve-d-laundry").click();
   await expect(page.getByTestId("manager-status")).toContainText("Approved");
+  await expect(page.getByTestId("manager-pending-title")).toBeFocused();
   await expect(page.getByTestId("approve-d-laundry")).toHaveCount(0);
   await expect(page.getByTestId("manager-open").getByTestId("drop-card-d-laundry")).toBeVisible();
   await expect(page.getByTestId("manager-stat-live")).toHaveText("3");
@@ -49,14 +55,29 @@ test("approving a drop opens it to residents", async ({ page }) => {
 
 test("declining needs a reason and lands under Closed", async ({ page }) => {
   await openManager(page);
-  await expect(page.getByTestId("decline-reason")).toHaveCount(0);
-  await page.getByTestId("decline-d-laundry").click();
-  await page.getByTestId("decline-submit").click();
-  await expect(page.getByTestId("field-error-decline-reason-d-laundry")).toBeVisible();
-  await expect(page.getByTestId("approve-d-laundry")).toBeVisible();
+  const card = page.getByTestId("pending-d-laundry");
+  await expect(card.getByTestId("decline-reason")).toHaveCount(0);
 
-  await page.getByTestId("decline-reason").fill("We already have a laundry partner.");
-  await page.getByTestId("decline-submit").click();
+  // Opening the form focuses the reason; Cancel returns focus to the Decline button.
+  await card.getByTestId("decline-d-laundry").click();
+  await expect(card.getByTestId("decline-reason")).toBeFocused();
+  await card.getByTestId("decline-cancel-d-laundry").click();
+  await expect(card.getByTestId("decline-reason")).toHaveCount(0);
+  await expect(card.getByTestId("decline-d-laundry")).toBeFocused();
+
+  await card.getByTestId("decline-d-laundry").click();
+  await card.getByTestId("decline-submit").click();
+  await expect(card.getByTestId("field-error-decline-reason-d-laundry")).toBeVisible();
+  await expect(card.getByTestId("approve-d-laundry")).toBeVisible();
+
+  // A stale error disappears when the demo clock moves.
+  await page.getByTestId("clock-plus-hour").click();
+  await expect(card.getByTestId("field-error-decline-reason-d-laundry")).toHaveCount(0);
+
+  await card.getByTestId("decline-reason").fill("We already have a laundry partner.");
+  await card.getByTestId("decline-submit").click();
+  await expect(page.getByTestId("manager-status")).toContainText("Declined");
+  await expect(page.getByTestId("manager-pending-title")).toBeFocused();
   await expect(page.getByTestId("approve-d-laundry")).toHaveCount(0);
   const closed = page.getByTestId("manager-closed");
   await expect(closed.getByTestId("drop-card-d-laundry")).toBeVisible();
@@ -96,6 +117,7 @@ test("switching to Linden Court changes the header and the numbers", async ({ pa
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Linden Court");
   await expect(page.getByText("Managed by Owen Park")).toBeVisible();
   await expect(page.getByTestId("manager-stat-savings")).toHaveText(/^\$0(\.00)?$/);
+  await expect(page.getByTestId("manager-stat-residents")).toHaveText("61");
   await expect(page.getByTestId("manager-stat-live")).toHaveText("1");
   await expect(page.getByTestId("manager-stat-units")).toHaveText("4");
   await expect(page.getByTestId("manager-open").getByTestId("drop-card-d-linden-clean")).toBeVisible();
@@ -113,6 +135,36 @@ test("poster renders a QR code for the building page", async ({ page }) => {
   await expect(page.getByTestId("poster-url")).toHaveText(/\/b\/calloway$/);
   await expect(page.getByTestId("poster-join-code")).toHaveText("CALLOWAY-410");
   await expect(page.getByRole("button", { name: "Print poster" })).toBeVisible();
+});
+
+test("status messages clear when the building or the clock changes", async ({ page }) => {
+  await openManager(page);
+  await page.getByTestId("approve-d-laundry").click();
+  await expect(page.getByTestId("manager-status")).toContainText("Approved");
+  await page.getByTestId("clock-plus-hour").click();
+  await expect(page.getByTestId("manager-status")).toHaveText("");
+
+  await page.getByTestId("demo-reset").click();
+  await page.getByTestId("approve-d-laundry").click();
+  await expect(page.getByTestId("manager-status")).toContainText("Approved");
+  await page.getByTestId("manager-building-select").selectOption("b-linden");
+  await expect(page.getByTestId("manager-status")).toHaveText("");
+  await page.getByTestId("manager-building-select").selectOption("b-calloway");
+  await expect(page.getByTestId("manager-status")).toHaveText("");
+});
+
+test("the unit-label pattern is a working tripwire", async ({ page }) => {
+  // Positive and negative controls, so the privacy checks below can't pass vacuously.
+  for (const label of ["4B", "Unit 4B", "Crew 1: 3B 9:00 AM", "26G"]) expect(label).toMatch(UNIT_LABEL);
+  for (const safe of ["Sat, Dec 19, 8:00 PM", "4d 10h left", "CALLOWAY-410", "$450", "6 → $48", "12+ units"]) {
+    expect(safe).not.toMatch(UNIT_LABEL);
+  }
+  // The resident's own page shows their unit once the resident surface renders it (Agent A, /me).
+  await page.goto("/me");
+  await expect(page.locator("main h1")).toBeVisible();
+  const meText = await page.locator("main").innerText();
+  test.skip(!meText.includes("4B"), "The /me page does not render the unit label yet.");
+  expect(meText).toMatch(UNIT_LABEL);
 });
 
 test("manager pages never show unit labels", async ({ page }) => {
