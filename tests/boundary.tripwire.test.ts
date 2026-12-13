@@ -21,6 +21,8 @@ describe("UI boundary rule", () => {
     ["components/Tripwire.tsx", 'export * from "@/lib/store";\n', "no-restricted-imports"],
     ["app/__tripwire__/page.tsx", 'export async function f() { return import("@/lib/engine/fold"); }\n', "no-restricted-syntax"],
     ["components/Tripwire.tsx", 'export const f = () => import("../lib/seed");\n', "no-restricted-syntax"],
+    ["components/Tripwire.tsx", 'export const f = (x: string) => import(`@/lib/engine/${x}`);\n', "no-restricted-syntax"],
+    ["lib/ui/Tripwire.tsx", 'import { fold } from "@/lib/engine/fold";\nexport const x = fold;\n', "no-restricted-imports"],
   ])("fails a planted violation in %s (%#)", async (filePath, code, ruleId) => {
     const result = await lint(code, filePath);
     expect(result.fatalErrorCount).toBe(0);
@@ -31,6 +33,7 @@ describe("UI boundary rule", () => {
     ["app/__tripwire__/page.tsx", 'import * as hallway from "@/lib/hallway";\nexport const x = hallway;\n'],
     ["components/Tripwire.tsx", 'export const f = () => import("@/lib/hallway");\n'],
     ["lib/hallway.ts", 'import { fold } from "@/lib/engine/fold";\nexport const x = fold;\n'],
+    ["components/Tripwire.tsx", 'import { useHallway } from "@/lib/useHallway";\nexport const x = useHallway;\n'],
   ])("passes a clean import in %s (%#)", async (filePath, code) => {
     const result = await lint(code, filePath);
     expect(result.fatalErrorCount).toBe(0);

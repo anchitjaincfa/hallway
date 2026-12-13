@@ -54,7 +54,8 @@ the source email, and those are attributed.
 - **Viewer-scoped projections.** Selectors take a viewer (`resident:<id>`, `manager:<buildingId>`,
   `vendor:<id>`) and return only what that viewer may see. Residents never see other units;
   vendors see unit numbers only for drops that succeeded (needed to do the job); managers see
-  counts and unit-level participation for their own building only.
+  counts only, for their own building only. Non-resident projections never carry resident ids or
+  card digits.
 
 ```
 app/ (routes, client components)  ──imports──▶  lib/hallway.ts (facade: selectors + commands)
@@ -77,7 +78,7 @@ See `docs/SPEC.md` for exact fields and rules. Entities: Building, Resident, Ven
 | M0 Plan | me | `docs/PLAN.md`, `docs/SPEC.md`, `docs/LEDGER.md` | Plan review |
 | M1 Scaffold | me | Next app from proven pinned baseline, Quality CI (lint, typecheck, vitest, build, Playwright), import-boundary rule + tripwire, Vercel project linked | Scaffold review (CI green, preview URL renders) |
 | M2 Foundation | me | Engine (validate, fold, price, settle, projections), seed world, store + clock, facade, design tokens + UI primitives (AppShell with demo bar, Money, PriceLadder, ProgressMeter, Countdown, Button, Card, Field), golden tests with hand-checked numbers | Foundation review (engine numbers re-derived by reviewer) |
-| M3 Surfaces | 4 parallel agents, one branch + PR each | A Resident (building page, drop detail, join/leave, my drops). B Manager (dashboard, approvals, poster + QR, blurb). C Vendor (create drop, my drops, stop sheet, payout). D Landing + how-it-works + empty/404 states + a11y pass | One review per PR, merge on green CI + APPROVE |
+| M3 Surfaces | 4 parallel agents, one branch + PR each | A Resident (building page, drop detail, join/leave, my drops). B Manager (dashboard, approvals, poster + QR, blurb). C Vendor (create drop, my drops, stop sheet, payout). D Landing + how-it-works (the cross-surface a11y pass moves to M4) | One review per PR, merge on green CI + APPROVE |
 | M4 Integration | me | Cross-surface golden e2e (vendor creates → manager approves → resident joins → clock to close → charge = receipt = vendor payout line), fix seams | Adversarial review of the **deployed** app, asked for seam bugs (value on surface A = value on surface B) + a counter-review |
 | M5 Release | me | README, final LEDGER, production URL | Release gate (GO / NO-GO) |
 
@@ -90,8 +91,8 @@ They do not run `npm install` locally — CI on their PR branch is their build m
   (success, miss, exactly-at-goal, leave drops below goal, join at `closesAt` is rejected,
   capacity); money rounding (fee in basis points); projections leak nothing (resident view has
   no unit list; vendor view of a live drop has no unit list).
-- **Invariants (vitest, table-driven over seeds):** final price never exceeds the price shown at
-  join (the authorized max); more units never raise the price; failed drop ⇒ zero charges;
+- **Invariants (vitest, table-driven over seeds):** final price never exceeds the hold
+  (`tiers[0].priceCents`, the authorized max shown at join); more units never raise the price; failed drop ⇒ zero charges;
   Σ charges = gross; gross − fee = payout.
 - **Golden scenario:** seed world folded at fixed times → committed JSON, and the key numbers are
   also asserted literally (not just snapshot-vs-itself).
