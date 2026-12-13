@@ -24,7 +24,7 @@ const PRIVACY_ROWS: { what: string; resident: string; manager: string; vendor: s
     vendor: "Yes, for their own drops",
   },
   {
-    what: "Your own commitment, hold and charge",
+    what: "A resident's own commitment, hold and charge",
     resident: "Yes, their own only",
     manager: "No",
     vendor: "No",
@@ -162,7 +162,7 @@ export default function HowItWorks() {
             <div className="card">
               <h3>The vendor&apos;s fee</h3>
               <p>
-                The vendor pays Hallway a {PLATFORM_FEE_LABEL} platform fee out of what residents paid. Residents and the
+                The vendor pays Hallway an {PLATFORM_FEE_LABEL} platform fee out of what residents paid. Residents and the
                 building pay no fee. If the deep clean closes with 15 units:
               </p>
               <table className={`table ${styles.statement}`} data-testid="how-statement">
@@ -188,7 +188,7 @@ export default function HowItWorks() {
               <h3>Deadlines</h3>
               <p>
                 A drop can stay open for at most {MAX_WINDOW_DAYS} days, because card holds expire after about a week.
-                The service day starts after the deadline and fits within 12 hours.
+                The service day starts at or after the deadline and fits within 12 hours.
               </p>
             </div>
           </div>
@@ -272,8 +272,8 @@ export default function HowItWorks() {
             <details>
               <summary>Are the payments real?</summary>
               <p>
-                No. This is a demo. Holds and charges are simulated, only the two test card numbers below are accepted,
-                and every building, resident and vendor is invented.
+                No. This is a demo. Holds and charges are simulated, only the two demo card numbers further down work, and
+                one of them is always declined. Every building, resident and vendor is invented.
               </p>
             </details>
           </div>

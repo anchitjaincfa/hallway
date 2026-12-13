@@ -1,54 +1,45 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+// Console errors on these pages are covered by tests/smoke.e2e.spec.ts.
 const HEADLINE = "Hallway gets your apartment building group rates from local services.";
 const PAGES = ["/", "/how-it-works"];
 
-function collectErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
-
-test("landing hero shows the headline and one primary action", async ({ page }) => {
+test("landing hero has the headline as its h1 and exactly one action", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: HEADLINE })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hallway");
-  await expect(page.getByRole("link", { name: "How it works" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(HEADLINE);
+  const hero = page.getByTestId("hero");
+  await expect(hero.locator(".btn")).toHaveCount(1);
+  await expect(hero.getByRole("link")).toHaveCount(1);
   await expect(page.getByTestId("landing-ladder")).toContainText("$89");
+  await expect(page.locator("main")).toContainText("simulated");
 });
 
 test("hero CTA opens the demo building", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("landing-cta").click();
+  await page.getByTestId("hero").getByRole("link", { name: "Try the demo building" }).click();
   await expect(page).toHaveURL(/\/b\/calloway$/);
   await expect(page.locator("main")).toBeVisible();
 });
 
-test("how it works has the privacy table and the platform fee", async ({ page }) => {
+test("how it works has the privacy table, the platform fee and the demo cards", async ({ page }) => {
   await page.goto("/how-it-works");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How Hallway works");
   const table = page.getByTestId("privacy-table");
   await expect(table).toBeVisible();
   await expect(table.getByRole("columnheader")).toHaveText(["Information", "Resident", "Property manager", "Vendor"]);
   await expect(table.getByRole("row", { name: /Which units joined/ })).toContainText("Never");
-  await expect(page.locator("main")).toContainText("8%");
-  await expect(page.getByTestId("how-statement")).toContainText("$1,228.20");
-  await expect(page.locator("main")).toContainText("4242 4242 4242 4242");
-  await expect(page.locator("main")).toContainText("4000 0000 0000 0002");
+  const main = page.locator("main");
+  await expect(main).toContainText("8%");
+  await expect(main).toContainText("simulated");
+  const statement = page.getByTestId("how-statement");
+  await expect(statement).toContainText("$1,335.00");
+  await expect(statement).toContainText("$106.80");
+  await expect(statement).toContainText("$1,228.20");
+  await expect(main).toContainText("4242 4242 4242 4242");
+  await expect(main).toContainText("4000 0000 0000 0002");
 });
 
 for (const path of PAGES) {
-  test(`${path} renders without console errors`, async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.goto(path);
-    await expect(page.locator("main")).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    expect(errors).toEqual([]);
-  });
-
   test(`${path} has no horizontal scroll at 375px`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(path);

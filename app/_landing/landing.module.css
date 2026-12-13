@@ -38,10 +38,6 @@
   flex-wrap: wrap;
 }
 
-.textLink {
-  font-weight: 600;
-}
-
 .section {
   padding: 3.5rem 0;
   border-bottom: 1px solid var(--line);
@@ -172,6 +168,7 @@
 
 .barTrack {
   display: block;
+  /* Same literal as the global .meter track; globals.css has no token for it and is frozen. */
   background: #e5e9ee;
   border-radius: 999px;
 }

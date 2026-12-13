@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BRAND, DEMO_CARD_OK, formatCents, PLATFORM_FEE_LABEL } from "@/lib/hallway";
+import { DEMO_CARD_OK, formatCents, PLATFORM_FEE_LABEL } from "@/lib/hallway";
 import { DropWindow } from "./_landing/DropWindow";
 import { LadderTable } from "./_landing/LadderTable";
 import styles from "./_landing/landing.module.css";
@@ -12,24 +12,19 @@ const HERO_HEADLINE = "Hallway gets your apartment building group rates from loc
 export default function Home() {
   return (
     <>
-      <h1 className="visually-hidden">{BRAND.name}</h1>
-
-      <section className={styles.hero} aria-labelledby="hero-headline">
+      <section className={styles.hero} aria-labelledby="hero-headline" data-testid="hero">
         <div className={`wrap ${styles.heroInner}`}>
           <div>
-            <p id="hero-headline" role="heading" aria-level={2} className={styles.headline}>
+            <h1 id="hero-headline" className={styles.headline}>
               {HERO_HEADLINE}
-            </p>
+            </h1>
             <p className={styles.support}>
-              A cleaner or farm box posts a price for your building. Once enough neighbors join, it gets cheaper for
-              everyone, and if not enough join, nobody pays.
+              A local cleaner or farm posts a price for your building that drops as more units join, and nobody is
+              charged if too few join by the deadline.
             </p>
             <div className={styles.actions}>
               <Link className="btn btn-primary" href="/b/calloway" data-testid="landing-cta">
                 Try the demo building
-              </Link>
-              <Link className={styles.textLink} href="/how-it-works">
-                How it works
               </Link>
             </div>
           </div>
@@ -46,8 +41,8 @@ export default function Home() {
               The Calloway they posted a ladder of three prices, open to 30 units, with a deadline of Friday at 11:59 PM.
             </p>
             <p className="muted">
-              The goal is the first step: 8 units. Below that, the drop misses and nobody is charged. Above it, every
-              unit pays the same price, set by how many units are in when the deadline passes.
+              The goal is the first step: 8 units. Below that, the drop misses and nobody is charged. From 8 units up,
+              every unit pays the same price, set by how many units are in when the deadline passes.
             </p>
           </div>
           <div className="card">
@@ -75,7 +70,7 @@ export default function Home() {
             <div className={`card ${styles.side}`}>
               <h3>For property managers</h3>
               <p>
-                You decide which vendors can post to your building, and residents only see drops you approve. It costs
+                You approve each drop before residents see it. It costs
                 the building nothing, and you get a lobby poster with a QR code that opens the building&apos;s page.
               </p>
               <Link href="/manager">Open the manager dashboard</Link>
@@ -84,7 +79,7 @@ export default function Home() {
               <h3>For vendors</h3>
               <p>
                 You post one price ladder for one building. If the goal is reached, you get a stop sheet with units and
-                time slots, so one crew can work a full day in a single building. Hallway keeps a {PLATFORM_FEE_LABEL}{" "}
+                time slots, so one crew can work a full day in a single building. Hallway keeps an {PLATFORM_FEE_LABEL}{" "}
                 platform fee.
               </p>
               <Link href="/vendor">Open the vendor dashboard</Link>
