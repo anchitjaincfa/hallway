@@ -44,7 +44,7 @@ export function DropCard({ drop, href, children }: { drop: DropCore; href?: stri
       <PriceLadder drop={drop} showList={false} />
       <div className="spread small">
         <span>
-          <strong data-testid="drop-count">{drop.count}</strong> units in · goal <span data-testid="drop-goal">{drop.goal}</span>
+          <strong data-testid="drop-count">{drop.count}</strong> {drop.count === 1 ? "unit" : "units"} in · goal <span data-testid="drop-goal">{drop.goal}</span>
         </span>
         <span className="muted" data-testid="drop-countdown">
           {closed ? `Closed ${formatDateTime(drop.closesAt)}` : formatCountdown(drop.msLeft)}

@@ -68,14 +68,14 @@ function DemoBar() {
                 disabled={h.demo.nextClose === null}
                 onClick={() => h.demo.jumpToNextClose()}
               >
-                {h.demo.nextClose === null ? "No deadlines ahead" : `Jump to next deadline (${formatDateTime(h.demo.nextClose)})`}
+                {h.demo.nextClose === null ? "No deadlines ahead" : `Jump to next deadline: ${h.demo.nextCloseLabel} (${formatDateTime(h.demo.nextClose)})`}
               </button>
               <button type="button" data-testid="demo-reset" onClick={() => h.demo.reset()}>
                 Reset demo
               </button>
             </>
           )}
-          <span style={{ marginLeft: "auto" }}>Payments are simulated.</span>
+          <span className="demobar-note">Payments are simulated.</span>
         </div>
       </div>
       {h?.notice && (

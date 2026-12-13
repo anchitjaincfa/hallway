@@ -62,3 +62,4 @@ export const CATEGORY_LABEL = {
 } as const;
 
 export const DEMO_IDENTITY = { residentId: YOU_ID, vendorId: DEMO_VENDOR_ID } as const;
+
