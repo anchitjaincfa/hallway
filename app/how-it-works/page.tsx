@@ -18,7 +18,7 @@ const money = (cents: number) => formatCents(cents, { compact: true });
 
 const PRIVACY_ROWS: { what: string; resident: string; manager: string; vendor: string }[] = [
   {
-    what: "Units joined, goal, price ladder, current price and countdown",
+    what: "Units joined, goal, price tiers, current price and countdown",
     resident: "Yes, for their own building",
     manager: "Yes, for their own building",
     vendor: "Yes, for their own drops",
@@ -94,7 +94,7 @@ export default function HowItWorks() {
             <li>
               <h3>A vendor posts a drop</h3>
               <p>
-                The vendor picks a building and sets a regular price, up to {MAX_TIERS} lower prices for different
+                The vendor picks a building and sets a regular price, up to {MAX_TIERS} price tiers for different
                 numbers of units, a unit cap, a deadline and a service day.
               </p>
             </li>
@@ -139,15 +139,15 @@ export default function HowItWorks() {
           <div className={styles.sectionHead}>
             <h2 id="money-heading">The money</h2>
             <p>
-              The example is the deep clean at The Calloway: normally {money(12500)}, then {money(10900)} at 8 units,{" "}
-              {money(8900)} at 15 and {money(7900)} at 25.
+              The example is the deep clean at The Calloway. It normally costs {money(12500)}, and its price tiers are{" "}
+              {money(10900)} at 8 units, {money(8900)} at 15 and {money(7900)} at 25.
             </p>
           </div>
           <div className={styles.facts}>
             <div className="card">
               <h3>The hold</h3>
               <p>
-                When you join, Hallway places a hold on your card for the first price on the ladder, {money(10900)} here.
+                When you join, Hallway places a hold on your card for the first price tier, {money(10900)} here.
                 You are never charged more than the hold.
               </p>
             </div>
@@ -155,7 +155,7 @@ export default function HowItWorks() {
               <h3>The final price</h3>
               <p>
                 The final price depends on how many units are in at the deadline. It can end up lower than the price you
-                saw when you joined. If neighbors leave before the deadline, it can move back up the ladder, but never
+                saw when you joined. If neighbors leave before the deadline, it can move back up the price tiers, but never
                 above your hold.
               </p>
             </div>
@@ -240,7 +240,7 @@ export default function HowItWorks() {
               <summary>What if someone leaves?</summary>
               <p>
                 Anyone can leave before the deadline, and their hold is released. If that takes the count below a price
-                step, the price moves back up the ladder for everyone, but never above the hold. If the count falls below
+                tier, the price moves back up the tiers for everyone, but never above the hold. If the count falls below
                 the goal and stays there at the deadline, the drop misses and nobody is charged.
               </p>
             </details>
@@ -310,8 +310,8 @@ export default function HowItWorks() {
             <li>
               <h3>Move the clock</h3>
               <p>
-                Use +1 hour, +1 day or Jump to next deadline in the demo bar, then open your drop again to see what you
-                were charged.
+                Use +1 hour, +1 day or Jump to next deadline in the dark bar. After each move, a banner tells you which
+                drops closed. Then open your drop again to see what you were charged.
               </p>
             </li>
             <li>
