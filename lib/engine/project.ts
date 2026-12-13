@@ -80,7 +80,7 @@ function core(world: World, state: DropState): DropCore {
     status,
     currentPriceCents: currentPriceCents(drop.tiers, count),
     holdCents: holdCents(drop.tiers),
-    next: nxt ? { minUnits: nxt.minUnits, priceCents: nxt.priceCents, unitsAway: nxt.minUnits - count } : null,
+    next: nxt && (status === "live" || status === "pending") ? { minUnits: nxt.minUnits, priceCents: nxt.priceCents, unitsAway: nxt.minUnits - count } : null,
     closesAt: drop.closesAt,
     msLeft: Math.max(0, drop.closesAt - now),
     service: { startsAt: drop.service.startsAt, endsAt: drop.service.endsAt },

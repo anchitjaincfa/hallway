@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG, DROPS, YOU_ID, seedEvents, unitLabels } from "@/lib/seed";
+import { CATALOG, DROPS, YOU_ID, neighborsFor, seedEvents, unitLabels } from "@/lib/seed";
 import { fold, statusOf } from "@/lib/engine/fold";
 import { settle, stopSheet } from "@/lib/engine/settle";
 import { approveCommand, createDropCommand, declineCommand, joinCommand, leaveCommand, simulateNeighborsCommand } from "@/lib/engine/commands";
@@ -8,10 +8,12 @@ import { managerDashboard, previewDraft, residentDrop, residentHome, vendorDashb
 import { feeCents, formatCents, parseDollars } from "@/lib/engine/money";
 import { DAY, DEMO_START, HOUR, formatCountdown, formatTime, parsePacificLocal, pst, toPacificLocal } from "@/lib/engine/time";
 import { reachedTier } from "@/lib/engine/pricing";
-import { load, freshState, STORAGE_KEY } from "@/lib/store";
+import { load, freshState, safeSnapshot, STORAGE_KEY } from "@/lib/store";
 import type { DropDraft, HallwayEvent, World } from "@/lib/engine/types";
 
 const SEED = seedEvents();
+// SPEC §10.1, literal.
+const DEEPCLEAN_UNITS = ["2H", "26G", "8G", "24A", "4H", "9B", "7A", "6E", "4A", "9F", "24H", "9A", "26C", "27E", "10F"];
 const OK = "4242 4242 4242 4242";
 const END = pst(2026, 12, 21, 0);
 const world = (user: HallwayEvent[] = [], now = DEMO_START): World => fold(CATALOG, SEED, user, now);
@@ -268,6 +270,25 @@ describe("invariants over many random schedules", () => {
   });
 });
 
+describe("privacy projections at demo start, while drops are live (SPEC §9)", () => {
+  const w = world();
+  const unitPattern = /"\d{1,2}[A-H]"/g;
+  it("resident, manager and vendor live views leak nothing", () => {
+    expect(JSON.stringify(residentHome(w, YOU_ID)).match(unitPattern)).toEqual(['"4B"']);
+    expect(JSON.stringify(residentDrop(w, YOU_ID, "d-deepclean")).match(unitPattern)).toBeNull();
+    for (const b of CATALOG.buildings) {
+      const json = JSON.stringify(managerDashboard(w, b.id));
+      expect(json.match(unitPattern)).toBeNull();
+      expect(json).not.toMatch(/r-(you|cal|lin|har)|cardLast4/);
+    }
+    expect(JSON.stringify(vendorDashboard(w, "v-brightside")).match(unitPattern)).toBeNull();
+  });
+  it("closed drops carry no next-tier nudge", () => {
+    expect(residentDrop(w, YOU_ID, "d-piebox")!.next).toBeNull();
+    expect(residentDrop(w, YOU_ID, "d-deepclean")!.next).toEqual({ minUnits: 15, priceCents: 8900, unitsAway: 4 });
+  });
+});
+
 describe("privacy projections (SPEC §9)", () => {
   const w = world([], END);
   const otherUnits = CATALOG.residents.filter((r) => r.id !== YOU_ID).map((r) => r.id);
@@ -317,6 +338,16 @@ describe("money, time and storage helpers", () => {
     expect(formatCountdown(0)).toBe("Closed");
     expect(toPacificLocal(DEMO_START)).toBe("2026-12-14T09:00");
     expect(parsePacificLocal("2026-12-14T09:00")).toBe(DEMO_START);
+  });
+  it("malformed events that would crash the fold reset the demo instead", () => {
+    const bad = JSON.stringify({ ...freshState(), userEvents: [{ type: "drop_created", at: DEMO_START }] });
+    const snap = safeSnapshot(bad);
+    expect(snap.notice).toMatch(/unreadable/);
+    expect(snap.state).toEqual(freshState());
+    expect(snap.world.drops.size).toBe(7);
+  });
+  it("deep-clean scripted neighbors are the literal SPEC §10.1 units", () => {
+    expect(neighborsFor("d-deepclean", "b-calloway").slice(0, 15).map((r) => r.unit)).toEqual(DEEPCLEAN_UNITS);
   });
   it("loads, rejects and resets stored state", () => {
     expect(load(null).state).toEqual(freshState());

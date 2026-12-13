@@ -39,8 +39,8 @@ changes made in another tab instead of overwriting them.
 **Fold order and conflicts.** Events are applied in (`at`, source: seed before user, sequence)
 order. Each event is re-checked against the §7 rules at its own `at` by the same `check` function
 the commands use. An invalid event (a join to a full or closed drop, a duplicate join, a leave with
-no commitment, a late approval) is a no-op recorded in `world.rejected`. Seed scripts reference
-invented neighbors only, never `r-you`. This settles every collision between the visitor's actions
+no commitment, a late approval) is a no-op recorded in `world.rejected`. Scripted *future* events
+reference invented neighbors only, never `r-you` (the visitor's own seeded joins are all in the past). This settles every collision between the visitor's actions
 and scripted neighbors deterministically (e.g. a scripted join that would exceed capacity after
 the visitor filled the drop is simply dropped).
 

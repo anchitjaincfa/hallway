@@ -10,6 +10,21 @@ import { StatusPill } from "./StatusPill";
  */
 export function DropCard({ drop, href, children }: { drop: DropCore; href?: string; children?: ReactNode }) {
   const closed = drop.status === "succeeded" || drop.status === "missed" || drop.status === "expired" || drop.status === "declined";
+  const noDeal = drop.status === "missed" || drop.status === "expired" || drop.status === "declined";
+  const priceText = noDeal
+    ? "No charge"
+    : formatCents(drop.currentPriceCents ?? drop.holdCents, { compact: true });
+  const priceNote = noDeal
+    ? drop.status === "missed"
+      ? "goal missed"
+      : drop.status === "expired"
+        ? "never opened"
+        : "declined"
+    : drop.currentPriceCents === null
+      ? "if the goal is reached"
+      : closed
+        ? "final price"
+        : "current price";
   const body = (
     <>
       <div className="spread">
@@ -18,13 +33,13 @@ export function DropCard({ drop, href, children }: { drop: DropCore; href?: stri
         </p>
         <StatusPill status={drop.status} testId="drop-status" />
       </div>
-      <h3>{drop.title}</h3>
+      <h3>{href ? <Link href={href}>{drop.title}</Link> : drop.title}</h3>
       <div className="row" style={{ alignItems: "baseline" }}>
         <span className="figure" data-testid="drop-price">
-          {drop.currentPriceCents === null ? formatCents(drop.holdCents, { compact: true }) : formatCents(drop.currentPriceCents, { compact: true })}
+          {priceText}
         </span>
-        <span className="strike">{formatCents(drop.regularPriceCents, { compact: true })}</span>
-        <span className="muted small">{drop.currentPriceCents === null ? "if the goal is reached" : closed ? "final price" : "current price"}</span>
+        {!noDeal && <span className="strike">{formatCents(drop.regularPriceCents, { compact: true })}</span>}
+        <span className="muted small">{priceNote}</span>
       </div>
       <PriceLadder drop={drop} showList={false} />
       <div className="spread small">
@@ -38,15 +53,10 @@ export function DropCard({ drop, href, children }: { drop: DropCore; href?: stri
       {children}
     </>
   );
+  // Only the title is a link, so screen readers still read count, price and status.
   return (
     <article className="card" data-testid={`drop-card-${drop.id}`}>
-      {href ? (
-        <Link href={href} className="card-link" aria-label={`${drop.title}, ${drop.vendorName}`}>
-          {body}
-        </Link>
-      ) : (
-        body
-      )}
+      {body}
     </article>
   );
 }
