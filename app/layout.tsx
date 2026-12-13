@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Fraunces, Public_Sans } from "next/font/google";
+import { Public_Sans } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import "./globals.css";
 
 const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans", display: "swap" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Hallway: group rates for your building", template: "%s · Hallway" },
@@ -14,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${publicSans.variable} ${fraunces.variable}`}>
+    <html lang="en" className={publicSans.variable}>
       <body>
         <AppShell>{children}</AppShell>
       </body>
