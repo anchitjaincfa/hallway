@@ -303,6 +303,9 @@ describe("privacy projections (SPEC §9)", () => {
     expect(json.match(unitPattern)).toEqual(['"4B"']); // only your own unit
   });
 
+  it("manager sees signed-up households, not the unit count", () => {
+    expect(managerDashboard(w, "b-calloway")!.residentsOnHallway).toBe(143);
+  });
   it("manager projections contain counts only", () => {
     for (const b of CATALOG.buildings) {
       const json = JSON.stringify(managerDashboard(w, b.id));

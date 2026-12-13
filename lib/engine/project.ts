@@ -254,7 +254,7 @@ export function managerDashboard(world: World, buildingId: string): ManagerDashb
   closed.sort((a, x) => x.closesAt - a.closesAt);
   return {
     building: { id: b.id, name: b.name, slug: b.slug, address: b.address, city: b.city, units: b.units, managerName: b.managerName, joinCode: b.joinCode },
-    residentsOnHallway: world.catalog.residents.filter((r) => r.buildingId === buildingId).length,
+    residentsOnHallway: b.signedUp,
     pending,
     live,
     closed,

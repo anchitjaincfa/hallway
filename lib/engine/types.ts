@@ -15,6 +15,8 @@ export interface Building {
   managerName: string;
   /** Code printed on the lobby poster; residents use it to find their building page. */
   joinCode: string;
+  /** Households that have signed up on Hallway (the demo models every unit, but not every unit signs up). */
+  signedUp: number;
 }
 
 export interface Resident {

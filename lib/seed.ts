@@ -18,6 +18,7 @@ export const BUILDINGS: Building[] = [
     units: 212,
     managerName: "Marisol Ortega",
     joinCode: "CALLOWAY-410",
+    signedUp: 143,
   },
   {
     id: "b-linden",
@@ -28,6 +29,7 @@ export const BUILDINGS: Building[] = [
     units: 96,
     managerName: "Owen Park",
     joinCode: "LINDEN-2215",
+    signedUp: 61,
   },
   {
     id: "b-harbor",
@@ -38,6 +40,7 @@ export const BUILDINGS: Building[] = [
     units: 148,
     managerName: "Renee Achebe",
     joinCode: "HARBOR-1200",
+    signedUp: 88,
   },
 ];
 
