@@ -63,7 +63,7 @@ function BuildingHome({ home }: { home: ResidentHome }) {
           </p>
           <h1>{home.building.name}</h1>
           <p className={`muted ${styles.identity}`}>
-            You’re signed in as Unit {home.unit}. Neighbors only ever see how many units are in a drop, never who.
+            You’re signed in as Unit {home.unit}. Staff see how many units joined. They don’t see which units.
           </p>
         </div>
         <div className={`card ${styles.summary}`}>

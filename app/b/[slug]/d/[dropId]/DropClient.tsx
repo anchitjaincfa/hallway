@@ -168,15 +168,16 @@ function Nudge({ drop }: { drop: ResidentDropView }) {
   return (
     <p className={styles.nudge}>
       {drop.currentPriceCents === null
-        ? `${more} reaches the goal. Then everyone pays ${money(next.priceCents)}.`
-        : `${more} drops the price to ${money(next.priceCents)}.`}
+        ? `With ${more}, the drop reaches its goal and everyone pays ${money(next.priceCents)}.`
+        : `With ${more}, the price drops to ${money(next.priceCents)}.`}
     </p>
   );
 }
 
 /**
- * SPEC §6: the sentence a resident reads before placing the hold. The "or less" clause only
- * appears when the ladder actually has a price below the hold.
+ * SPEC §6: the sentence a resident reads before placing the hold. Once the count has already
+ * passed a cheaper tier, say today's price and the next step; the "or less" clause only appears
+ * when the ladder actually has a price below the hold.
  */
 function holdSentence(drop: ResidentDropView): string {
   const hold = money(drop.holdCents);
@@ -184,7 +185,10 @@ function holdSentence(drop: ResidentDropView): string {
   const lower = drop.tiers.find((t) => t.priceCents < drop.holdCents);
   let pay = `You pay ${hold}.`;
   if (current && current.priceCents < drop.holdCents) {
-    pay = `You pay ${hold}, or less if more neighbors are in at the deadline (currently ${money(current.priceCents)} at ${current.minUnits}+).`;
+    pay = `At today's count you'd pay ${money(current.priceCents)}, never more than ${hold}.`;
+    if (drop.next) {
+      pay += ` With ${drop.next.unitsAway} more ${unitWord(drop.next.unitsAway)} the price drops to ${money(drop.next.priceCents)}.`;
+    }
   } else if (lower) {
     pay = `You pay ${hold}, or less if more neighbors are in at the deadline (${money(lower.priceCents)} at ${lower.minUnits}+).`;
   }
@@ -348,6 +352,7 @@ function YoureInPanel({
           ? "The goal isn’t reached yet. If it stays that way at the deadline, you won’t be charged."
           : `If the deadline were now, you’d pay ${money(drop.currentPriceCents)} (simulated).`}
       </p>
+      <p className="small">To see how this ends, press Jump to next deadline in the dark bar at the top.</p>
       {drop.canLeave.ok ? (
         !confirming ? (
           <div>
