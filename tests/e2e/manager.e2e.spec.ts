@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Property manager surface (SPEC §4, §9, §10, §11). Each test gets a fresh browser context, so the
+// demo starts from the seed: Mon Dec 14 9:00 AM PT, The Calloway selected.
+
+const UNIT_LABEL = /\b\d{1,2}[A-H]\b/;
+
+async function openManager(page: Page) {
+  await page.goto("/manager");
+  await expect(page.getByTestId("manager-building-select")).toBeVisible();
+}
+
+async function click(page: Page, testId: string, times: number) {
+  for (let i = 0; i < times; i++) await page.getByTestId(testId).click();
+}
+
+test("Calloway header and stats come from the seed", async ({ page }) => {
+  await openManager(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Calloway");
+  await expect(page.getByText("Managed by Marisol Ortega")).toBeVisible();
+  await expect(page.getByTestId("manager-stat-savings")).toHaveText(/^\$450(\.00)?$/);
+  await expect(page.getByTestId("manager-stat-live")).toHaveText("2");
+  await expect(page.getByTestId("manager-stat-units")).toHaveText("17");
+  await expect(page.getByTestId("manager-stat-succeeded")).toHaveText("1");
+  await expect(page.getByTestId("manager-stat-missed")).toHaveText("1");
+
+  const pending = page.getByTestId("manager-pending");
+  await expect(pending.getByText("Wash and fold, two bags")).toBeVisible();
+  await expect(pending.getByText("Fold & Fetch Laundry")).toBeVisible();
+
+  const closed = page.getByTestId("manager-closed");
+  await expect(closed.getByTestId("manager-outcome-d-biketune")).toHaveText("Reached goal: 18 units at $45. Residents saved $450.");
+  await expect(closed.getByTestId("manager-outcome-d-piebox")).toContainText("Goal missed. No one was charged.");
+  await expect(page.getByTestId("manager-join-code")).toHaveText("CALLOWAY-410");
+  await expect(page.getByTestId("manager-blurb")).toHaveValue(/\/b\/calloway with the building code CALLOWAY-410\.$/);
+});
+
+test("approving a drop opens it to residents", async ({ page }) => {
+  await openManager(page);
+  await page.getByTestId("approve-d-laundry").click();
+  await expect(page.getByTestId("manager-status")).toContainText("Approved");
+  await expect(page.getByTestId("approve-d-laundry")).toHaveCount(0);
+  await expect(page.getByTestId("manager-open").getByTestId("drop-card-d-laundry")).toBeVisible();
+  await expect(page.getByTestId("manager-stat-live")).toHaveText("3");
+
+  await page.goto("/b/calloway");
+  await expect(page.getByTestId("drop-card-d-laundry")).toBeVisible();
+});
+
+test("declining needs a reason and lands under Closed", async ({ page }) => {
+  await openManager(page);
+  await expect(page.getByTestId("decline-reason")).toHaveCount(0);
+  await page.getByTestId("decline-d-laundry").click();
+  await page.getByTestId("decline-submit").click();
+  await expect(page.getByTestId("field-error-decline-reason-d-laundry")).toBeVisible();
+  await expect(page.getByTestId("approve-d-laundry")).toBeVisible();
+
+  await page.getByTestId("decline-reason").fill("We already have a laundry partner.");
+  await page.getByTestId("decline-submit").click();
+  await expect(page.getByTestId("approve-d-laundry")).toHaveCount(0);
+  const closed = page.getByTestId("manager-closed");
+  await expect(closed.getByTestId("drop-card-d-laundry")).toBeVisible();
+  await expect(closed.getByTestId("manager-outcome-d-laundry")).toContainText("We already have a laundry partner.");
+  await expect(page.getByTestId("manager-pending").getByText("Nothing to review")).toBeVisible();
+
+  // Residents never see a declined drop.
+  await page.goto("/b/calloway");
+  await expect(page.getByTestId("drop-card-d-deepclean")).toBeVisible();
+  await expect(page.getByTestId("drop-card-d-laundry")).toHaveCount(0);
+});
+
+test("approval is refused in the last hour before the deadline, then the drop expires", async ({ page }) => {
+  await openManager(page);
+  // Laundry closes Sat Dec 19, 8:00 PM. Move to Sat 9:00 AM: still approvable.
+  await click(page, "clock-plus-day", 5);
+  await expect(page.getByTestId("clock-now")).toHaveText("Sat, Dec 19, 9:00 AM");
+  await expect(page.getByTestId("approve-d-laundry")).toBeEnabled();
+
+  // 7:00 PM is exactly one hour before the deadline: too late to approve.
+  await click(page, "clock-plus-hour", 10);
+  await expect(page.getByTestId("clock-now")).toHaveText("Sat, Dec 19, 7:00 PM");
+  await expect(page.getByTestId("approve-d-laundry")).toBeDisabled();
+  await expect(page.getByTestId("approve-reason-d-laundry")).toHaveText("Too close to the deadline. Ask the vendor to repost.");
+  await expect(page.getByTestId("decline-d-laundry")).toBeEnabled();
+
+  // After the deadline it was never approved, so it expired.
+  await page.getByTestId("clock-plus-hour").click();
+  await expect(page.getByTestId("clock-now")).toHaveText("Sat, Dec 19, 8:00 PM");
+  await expect(page.getByTestId("approve-d-laundry")).toHaveCount(0);
+  await expect(page.getByTestId("manager-closed").getByTestId("manager-outcome-d-laundry")).toContainText("Expired");
+});
+
+test("switching to Linden Court changes the header and the numbers", async ({ page }) => {
+  await openManager(page);
+  await page.getByTestId("manager-building-select").selectOption("b-linden");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Linden Court");
+  await expect(page.getByText("Managed by Owen Park")).toBeVisible();
+  await expect(page.getByTestId("manager-stat-savings")).toHaveText(/^\$0(\.00)?$/);
+  await expect(page.getByTestId("manager-stat-live")).toHaveText("1");
+  await expect(page.getByTestId("manager-stat-units")).toHaveText("4");
+  await expect(page.getByTestId("manager-open").getByTestId("drop-card-d-linden-clean")).toBeVisible();
+  await expect(page.getByTestId("manager-pending").getByText("Nothing to review")).toBeVisible();
+  await expect(page.getByTestId("manager-join-code")).toHaveText("LINDEN-2215");
+
+  // The choice persists across a reload.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Linden Court");
+});
+
+test("poster renders a QR code for the building page", async ({ page }) => {
+  await page.goto("/manager/poster");
+  await expect(page.getByTestId("poster-qr").locator("svg")).toBeVisible();
+  await expect(page.getByTestId("poster-url")).toHaveText(/\/b\/calloway$/);
+  await expect(page.getByTestId("poster-join-code")).toHaveText("CALLOWAY-410");
+  await expect(page.getByRole("button", { name: "Print poster" })).toBeVisible();
+});
+
+test("manager pages never show unit labels", async ({ page }) => {
+  await openManager(page);
+  await expect(page.getByTestId("manager-stat-savings")).toBeVisible();
+  expect(await page.locator("main").innerText()).not.toMatch(UNIT_LABEL);
+
+  await page.goto("/manager/poster");
+  await expect(page.getByTestId("poster-qr").locator("svg")).toBeVisible();
+  expect(await page.locator("main").innerText()).not.toMatch(UNIT_LABEL);
+
+  // Also after drops close and settle.
+  await page.goto("/manager");
+  await click(page, "clock-plus-day", 6);
+  await expect(page.getByTestId("clock-now")).toHaveText("Sun, Dec 20, 9:00 AM");
+  expect(await page.locator("main").innerText()).not.toMatch(UNIT_LABEL);
+});
+
+test("manager page fits a 375px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openManager(page);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.goto("/manager/poster");
+  await expect(page.getByTestId("poster-qr").locator("svg")).toBeVisible();
+  const posterOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(posterOverflow).toBeLessThanOrEqual(1);
+});

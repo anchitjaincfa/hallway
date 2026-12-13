@@ -1,0 +1,162 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.screenTitle {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.controls p {
+  margin: 0;
+}
+
+/* Letter proportions on screen (8.5 x 11), full page in print. */
+.poster {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 8.5in;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 5vw, 0.75in);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.building {
+  margin: 0;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.headline {
+  margin: 0;
+  font-size: clamp(1.9rem, 6vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  font-size: clamp(1rem, 2.6vw, 1.25rem);
+}
+
+.lines p {
+  margin: 0;
+}
+
+.qrBlock {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  margin-top: auto;
+}
+
+.qr {
+  width: min(2.6in, 100%);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  background: #fff;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qrText {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.qrText p {
+  margin: 0;
+}
+
+.scan {
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(0.95rem, 2.4vw, 1.15rem);
+  font-weight: 700;
+  word-break: break-all;
+  margin: 0.25rem 0 1rem !important;
+}
+
+.codeLabel {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.footer {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+@media print {
+  @page {
+    size: letter;
+    margin: 0.5in;
+  }
+
+  .page {
+    padding: 0;
+    max-width: none;
+  }
+
+  .poster {
+    border: none;
+    border-radius: 0;
+    max-width: none;
+    min-height: 9.8in;
+    padding: 0;
+    gap: 0.3in;
+  }
+
+  .headline {
+    font-size: 44pt;
+  }
+
+  .lines {
+    font-size: 17pt;
+  }
+
+  .qr {
+    width: 3in;
+  }
+
+  .url {
+    font-size: 14pt;
+  }
+}
