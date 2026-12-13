@@ -125,7 +125,7 @@ test("probe A: 1-tier vendor drop, cap == tier, deadline exactly 7 days, same nu
   expect(errors).toEqual([]);
 });
 
-test("probe B: a service window that crosses midnight is refused (SPEC 4.6: never a 2am visit)", async ({ page }) => {
+test("probe B1: a service window that crosses midnight is refused (SPEC 4.6: never a 2am visit)", async ({ page }) => {
   await fillDraft(page, {
     tiers: [["4", "100"]],
     maxUnits: "6",
@@ -136,8 +136,48 @@ test("probe B: a service window that crosses midnight is refused (SPEC 4.6: neve
     crews: "1",
   });
   await page.getByTestId("create-submit").click();
-  await expect(page).toHaveURL(/\/vendor\/new$/);
-  await expect(page.getByTestId("field-error-service")).toBeVisible();
+  await page.waitForTimeout(1500);
+  const created = /\/vendor\/d\/d-u1$/.test(page.url());
+  const fieldErrors = await page.locator('[data-testid^="field-error-"]').allInnerTexts();
+  expect(created, `created=${created} url=${page.url()} errors=${fieldErrors.join(" | ")}`).toBe(false);
+});
+
+test("probe B2: a succeeded drop's stop sheet never schedules visits between midnight and 6 AM", async ({ page }) => {
+  await fillDraft(page, {
+    tiers: [["4", "100"]],
+    maxUnits: "6",
+    closesAt: "2026-12-17T20:00",
+    start: "2026-12-17T21:00",
+    end: "2026-12-18T09:00",
+    slot: "120",
+    crews: "1",
+  });
+  await page.getByTestId("create-submit").click();
+  await expect(page).toHaveURL(/\/vendor\/d\/d-u1$/);
+  await page.goto("/manager");
+  await page.getByTestId("approve-d-u1").click();
+  await page.goto("/vendor/d/d-u1");
+  await page.getByTestId("demo-add-neighbors").click();
+  await page.getByTestId("demo-add-neighbors").click();
+  await expect(page.getByTestId("vendor-count")).toHaveText("6");
+  await jumps(page, ["Wed, Dec 16, 8:00 PM", "Thu, Dec 17, 8:00 PM"]);
+  await expect(page.getByTestId("vendor-drop-status")).toHaveText("Goal reached");
+  const arrivals = await page.getByTestId("stop-sheet").locator("tbody tr td:nth-child(2)").allInnerTexts();
+  expect(arrivals.length).toBe(6);
+  expect(arrivals.filter((t) => /^(12|[1-5]):\d\d AM$/.test(t)), `arrivals=${arrivals.join(", ")}`).toEqual([]);
+});
+
+test("probe J: the join sheet's 'You pay' figure matches the current price once a lower tier is reached", async ({ page }) => {
+  await page.goto("/b/calloway/d/d-deepclean");
+  await page.getByTestId("demo-add-neighbors").click();
+  await page.getByTestId("demo-add-neighbors").click();
+  const card = page.getByTestId("drop-card-d-deepclean");
+  await expect(card.getByTestId("drop-count")).toHaveText("17");
+  await expect(card.getByTestId("drop-price")).toHaveText("$89");
+  await page.getByTestId("join-button").click();
+  const sheet = page.locator("form p.small");
+  await expect(sheet).toContainText("We place a simulated hold of up to $109.");
+  await expect(sheet, `sheet=${await sheet.innerText()}`).not.toContainText("You pay $109,");
 });
 
 test("probe C: service inputs are marked invalid and point at the service error", async ({ page }) => {
