@@ -45,28 +45,30 @@ function ApprovalLine({ drop }: { drop: VendorDropView }) {
   if (drop.status === "expired") {
     return (
       <p className="callout" data-testid="vendor-approval">
-        The building manager didn&apos;t approve this drop before its deadline, so it expired. Residents never saw it.
+        The property manager didn&apos;t approve this drop before its deadline, so it expired. Residents never saw it.
       </p>
     );
   }
   if (drop.approval === "pending") {
     return (
       <p className="callout callout-warn" data-testid="vendor-approval">
-        Waiting for the building manager at {drop.buildingName} to approve it. Residents can&apos;t see it until then.
+        {drop.approvalOpen
+          ? `Waiting for the property manager at ${drop.buildingName} to approve it. Residents can't see it until then.`
+          : "It's too close to the deadline for the property manager to approve it. Post it again with a later deadline."}
       </p>
     );
   }
   if (drop.approval === "declined") {
     return (
       <div className="callout callout-bad" data-testid="vendor-approval">
-        <p style={{ margin: 0 }}>The building manager declined this drop.</p>
+        <p style={{ margin: 0 }}>The property manager declined this drop.</p>
         {drop.declineReason && <p style={{ margin: "0.35rem 0 0" }}>Their reason: {drop.declineReason}</p>}
       </div>
     );
   }
   return (
     <p className="muted" data-testid="vendor-approval">
-      Approved by the building manager at {drop.buildingName}. Residents there can join.
+      Approved by the property manager at {drop.buildingName}. Residents there can join.
     </p>
   );
 }
@@ -79,7 +81,7 @@ function Statement({ s, title, note }: { s: MoneyStatement; title: string; note:
         <tbody>
           <tr>
             <th scope="row">
-              {plural(s.units, "unit")} at {formatCents(s.priceCents)}
+              {plural(s.units, "unit")} at {formatCents(s.priceCents, { compact: true })}
             </th>
             <td data-testid="vendor-gross">{formatCents(s.grossCents)}</td>
           </tr>
@@ -181,6 +183,8 @@ function AddNeighbors({ h, dropId }: { h: Hallway; dropId: string }) {
 
 function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
   const open = drop.status === "live" || drop.status === "full";
+  // Only when the demo resident can actually open it (their building, visible status).
+  const residentView = h.resident.drop(drop.id) !== null;
   const category = CATEGORY_LABEL[drop.category as keyof typeof CATEGORY_LABEL] ?? drop.category;
   return (
     <div className="wrap page stack">
@@ -196,6 +200,13 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
         </div>
         <h1>{drop.title}</h1>
         {drop.description && <p className="lede">{drop.description}</p>}
+        {residentView && (
+          <p className="small no-print" style={{ margin: 0 }}>
+            <Link href={`/b/${drop.buildingSlug}/d/${drop.id}`} data-testid="vendor-resident-link">
+              See what residents see →
+            </Link>
+          </p>
+        )}
       </header>
 
       <div className="no-print">
@@ -245,7 +256,7 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
           {drop.status === "succeeded" && drop.stopSheet && <StopSheet stops={drop.stopSheet} drop={drop} />}
         </div>
 
-        <aside className="stack">
+        <aside className={`stack ${styles.moneyAside}`}>
           {open && drop.projected && (
             <Statement
               s={drop.projected}
@@ -257,7 +268,7 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
             <p className="callout" data-testid="vendor-next">
               {drop.currentPriceCents === null
                 ? `${drop.next.unitsAway} more ${drop.next.unitsAway === 1 ? "unit reaches" : "units reach"} the goal of ${drop.goal}. Until then nobody is charged.`
-                : `${drop.next.unitsAway} more ${drop.next.unitsAway === 1 ? "unit unlocks" : "units unlock"} ${formatCents(drop.next.priceCents)} for everyone.`}
+                : `${drop.next.unitsAway} more ${drop.next.unitsAway === 1 ? "unit brings" : "units bring"} everyone to ${formatCents(drop.next.priceCents, { compact: true })}.`}
             </p>
           )}
           {drop.status === "full" && <p className="callout callout-good">Every spot is taken. It closes at the deadline.</p>}
@@ -274,7 +285,7 @@ function VendorDrop({ h, drop }: { h: Hallway; drop: VendorDropView }) {
               {drop.count === 1 ? "was" : "were"} in at the deadline.
             </p>
           )}
-          {drop.status === "pending" && (
+          {drop.status === "pending" && drop.approvalOpen && (
             <p className="callout no-print">
               Want to see it go live in the demo? Open the <Link href="/manager">Property manager</Link> view, pick{" "}
               {drop.buildingName} and approve it.

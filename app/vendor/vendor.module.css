@@ -196,4 +196,13 @@
   .crews {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .crews > div {
+    break-inside: avoid;
+  }
+
+  /* The printed stop sheet goes to crews; keep the money off it. */
+  .moneyAside {
+    display: none;
+  }
 }
