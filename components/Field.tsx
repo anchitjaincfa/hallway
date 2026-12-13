@@ -10,7 +10,7 @@ export function Field({ name, label, hint, error, children }: { name: string; la
   const describedBy = error ? `${name}-error` : hint ? `${name}-hint` : undefined;
   const control = isValidElement(children)
     ? cloneElement(children as ReactElement<ControlProps>, {
-        id: (children as ReactElement<ControlProps>).props.id ?? name,
+        id: name, // the label points at `name`, so the control always takes it
         "aria-invalid": error ? true : undefined,
         "aria-describedby": describedBy,
       })
