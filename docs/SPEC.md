@@ -85,7 +85,8 @@ Residents see only `live`, `full`, `succeeded`, `missed` drops of their own buil
 - `holdCents` (the authorized maximum shown before joining) = `tiers[0].priceCents`. The final
   charge is **never more than the hold**. It is *not* guaranteed to equal the price shown when you
   joined, because neighbors can leave. The join sheet says so plainly: "We place a simulated hold of
-  up to $109. You pay $109, or less if more neighbors are in at the deadline (currently $89 at 15+)." 
+  up to $109. You pay $109, or less if more neighbors are in at the deadline ($89 at 15+)." The
+  "or less" clause appears only when a lower tier exists (never on a single-tier drop). 
 - `nextTier`, `unitsToNextTier` = the next tier above the current count (or the goal if none reached).
 - More units never raise the price. Leaving can lower the count; the price then moves up the
   ladder, but never above the hold.
