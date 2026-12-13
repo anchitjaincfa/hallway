@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+
+// Console errors on these pages are covered by tests/smoke.e2e.spec.ts.
+const HEADLINE = "Hallway gets your apartment building group rates from local services.";
+const PAGES = ["/", "/how-it-works"];
+
+test("landing hero has the headline as its h1 and exactly one action", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(HEADLINE);
+  const hero = page.getByTestId("hero");
+  await expect(hero.locator(".btn")).toHaveCount(1);
+  await expect(hero.getByRole("link")).toHaveCount(1);
+  await expect(page.getByTestId("landing-ladder")).toContainText("$89");
+  await expect(page.locator("main")).toContainText("simulated");
+});
+
+test("hero CTA opens the demo building", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("hero").getByRole("link", { name: "Try the demo building" }).click();
+  await expect(page).toHaveURL(/\/b\/calloway$/);
+  await expect(page.locator("main")).toBeVisible();
+});
+
+test("how it works has the privacy table, the platform fee and the demo cards", async ({ page }) => {
+  await page.goto("/how-it-works");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How Hallway works");
+  const table = page.getByTestId("privacy-table");
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("columnheader")).toHaveText(["Information", "Resident", "Property manager", "Vendor"]);
+  await expect(table.getByRole("row", { name: /Which units joined/ })).toContainText("Never");
+  const main = page.locator("main");
+  await expect(main).toContainText("8%");
+  await expect(main).toContainText("simulated");
+  const statement = page.getByTestId("how-statement");
+  await expect(statement).toContainText("$1,335.00");
+  await expect(statement).toContainText("$106.80");
+  await expect(statement).toContainText("$1,228.20");
+  await expect(main).toContainText("4242 4242 4242 4242");
+  await expect(main).toContainText("4000 0000 0000 0002");
+});
+
+for (const path of PAGES) {
+  test(`${path} has no horizontal scroll at 375px`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(path);
+    await expect(page.locator("main")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(375);
+  });
+
+  test(`${path} never names a real company`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("main")).toBeVisible();
+    const text = await page.locator("body").innerText();
+    const html = await page.content();
+    for (const name of ["Groupon", "Costco"]) {
+      expect(text).not.toContain(name);
+      expect(html).not.toContain(name);
+    }
+  });
+}
