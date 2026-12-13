@@ -210,6 +210,9 @@ describe("vendor-created drop, end to end", () => {
     const p = previewDraft(world(), draft());
     expect(p.atTiers.map((s) => s.grossCents)).toEqual([35000, 60000]);
     expect(p.atCapacity).toMatchObject({ units: 16, priceCents: 6000, grossCents: 96000, feeCents: 7680, payoutCents: 88320 });
+    expect(p.belowTiers[0]).toBeNull();
+    // 9 units @ $70 = $630 vs 10 @ $60 = $600: reaching tier 2 lowers gross.
+    expect(p.belowTiers[1]).toEqual({ statement: { units: 9, priceCents: 7000, grossCents: 63000, feeCents: 5040, payoutCents: 57960 }, cliff: true });
   });
 
   it("create → approve → neighbors + you join → close → charge = receipt = payout line", () => {
