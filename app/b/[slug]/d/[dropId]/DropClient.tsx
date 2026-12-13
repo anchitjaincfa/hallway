@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MountGate } from "@/components/MountGate";
 import { PriceLadder } from "@/components/PriceLadder";
 import { StatusPill } from "@/components/StatusPill";
-import { Field } from "@/components/Field";
 import { NotFoundState } from "@/components/States";
 import {
   CATEGORY_LABEL,
@@ -42,20 +41,44 @@ export default function DropClient({ slug, dropId }: { slug: string; dropId: str
   );
 }
 
+/** Focus a panel heading when it mounts, but only right after the resident acted (never on page load). */
+function useFocusOnMount<T extends HTMLElement>(enabled: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (enabled) ref.current?.focus();
+  }, [enabled]);
+  return ref;
+}
+
 function DropDetail({ h, drop }: { h: Hallway; drop: ResidentDropView }) {
   // Screen-reader announcement for join/leave results (the panels swap, so announce separately).
   const [announcement, setAnnouncement] = useState("");
+  // Which panel should take focus after a join or leave; null on first load.
+  const [focusAfter, setFocusAfter] = useState<"in" | "join" | null>(null);
   const isOpen = drop.status === "live" || drop.status === "full";
+  const closedText = `Closed ${formatDateTime(drop.closesAt)}`;
   const category = CATEGORY_LABEL[drop.category as keyof typeof CATEGORY_LABEL] ?? drop.category;
+  const noDeal = drop.status === "missed";
 
+  const announce = (text: string) => {
+    // Clear first so the same sentence is announced again on a repeat action.
+    setAnnouncement("");
+    window.setTimeout(() => setAnnouncement(text), 60);
+  };
   const join = (card: string): Result<null> => {
     const r = h.resident.join(drop.id, card);
-    if (r.ok) setAnnouncement(`You’re in. A simulated hold of up to ${money(drop.holdCents)} is on your card.`);
+    if (r.ok) {
+      setFocusAfter("in");
+      announce(`You’re in. A simulated hold of up to ${money(drop.holdCents)} is on your card.`);
+    }
     return r;
   };
   const leave = (): Result<null> => {
     const r = h.resident.leave(drop.id);
-    if (r.ok) setAnnouncement("You left the drop. Your simulated hold was released.");
+    if (r.ok) {
+      setFocusAfter("join");
+      announce("You left the drop. Your simulated hold was released.");
+    }
     return r;
   };
 
@@ -76,9 +99,9 @@ function DropDetail({ h, drop }: { h: Hallway; drop: ResidentDropView }) {
         {drop.description && <p className="muted">{drop.description}</p>}
         <div className={styles.priceRow}>
           <span className={`figure ${styles.bigPrice}`} data-testid="drop-price">
-            {money(drop.currentPriceCents ?? drop.holdCents)}
+            {noDeal ? "No charge" : money(drop.currentPriceCents ?? drop.holdCents)}
           </span>
-          <span className="strike">{money(drop.regularPriceCents)}</span>
+          {!noDeal && <span className="strike">{money(drop.regularPriceCents)}</span>}
           <span className="muted">{priceLabel(drop)}</span>
         </div>
         <PriceLadder drop={drop} />
@@ -92,7 +115,13 @@ function DropDetail({ h, drop }: { h: Hallway; drop: ResidentDropView }) {
           <div>
             <dt>Deadline</dt>
             <dd>
-              <span data-testid="drop-countdown">{formatCountdown(drop.msLeft)}</span> · {formatDateTime(drop.closesAt)}
+              {isOpen ? (
+                <>
+                  <span data-testid="drop-countdown">{formatCountdown(drop.msLeft)}</span> · {formatDateTime(drop.closesAt)}
+                </>
+              ) : (
+                <span data-testid="drop-countdown">{closedText}</span>
+              )}
             </dd>
           </div>
           <div>
@@ -111,9 +140,9 @@ function DropDetail({ h, drop }: { h: Hallway; drop: ResidentDropView }) {
           {drop.outcome ? (
             <OutcomePanel drop={drop} outcome={drop.outcome} />
           ) : drop.mine ? (
-            <YoureInPanel drop={drop} mine={drop.mine} onLeave={leave} />
+            <YoureInPanel drop={drop} mine={drop.mine} onLeave={leave} focusHeading={focusAfter === "in"} />
           ) : (
-            <JoinPanel drop={drop} onJoin={join} />
+            <JoinPanel drop={drop} onJoin={join} focusHeading={focusAfter === "join"} />
           )}
           {drop.status === "live" && <DemoPanel h={h} dropId={drop.id} />}
         </div>
@@ -126,7 +155,7 @@ function DropDetail({ h, drop }: { h: Hallway; drop: ResidentDropView }) {
 }
 
 function priceLabel(drop: ResidentDropView): string {
-  if (drop.status === "missed") return "if the goal had been reached. It wasn’t, so no one was charged.";
+  if (drop.status === "missed") return "goal missed";
   if (drop.status === "succeeded") return "final price";
   if (drop.currentPriceCents === null) return "if the goal is reached";
   return "current price";
@@ -145,30 +174,57 @@ function Nudge({ drop }: { drop: ResidentDropView }) {
   );
 }
 
-/** SPEC §6: the sentence a resident reads before placing the hold. */
+/**
+ * SPEC §6: the sentence a resident reads before placing the hold. The "or less" clause only
+ * appears when the ladder actually has a price below the hold.
+ */
 function holdSentence(drop: ResidentDropView): string {
   const hold = money(drop.holdCents);
   const current = drop.tiers.find((t) => t.current);
   const lower = drop.tiers.find((t) => t.priceCents < drop.holdCents);
-  let tail = ".";
-  if (current && current.priceCents < drop.holdCents) tail = ` (currently ${money(current.priceCents)} at ${current.minUnits}+).`;
-  else if (lower) tail = ` (${money(lower.priceCents)} at ${lower.minUnits}+).`;
-  let text = `We place a simulated hold of up to ${hold}. You pay ${hold}, or less if more neighbors are in at the deadline${tail}`;
-  if (drop.currentPriceCents === null) {
-    text += ` If fewer than ${drop.goal} units are in at the deadline, nobody is charged.`;
+  let pay = `You pay ${hold}.`;
+  if (current && current.priceCents < drop.holdCents) {
+    pay = `You pay ${hold}, or less if more neighbors are in at the deadline (currently ${money(current.priceCents)} at ${current.minUnits}+).`;
+  } else if (lower) {
+    pay = `You pay ${hold}, or less if more neighbors are in at the deadline (${money(lower.priceCents)} at ${lower.minUnits}+).`;
   }
-  return text;
+  return `We place a simulated hold of up to ${hold}. ${pay} If fewer than ${drop.goal} units are in at the deadline, nobody is charged.`;
 }
 
-function JoinPanel({ drop, onJoin }: { drop: ResidentDropView; onJoin: (card: string) => Result<null> }) {
+function JoinPanel({
+  drop,
+  onJoin,
+  focusHeading,
+}: {
+  drop: ResidentDropView;
+  onJoin: (card: string) => Result<null>;
+  focusHeading: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const headingRef = useFocusOnMount<HTMLHeadingElement>(focusHeading);
+  const joinButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
+  // After Cancel, the join button re-mounts; hand focus back to it.
+  useEffect(() => {
+    if (!open && restoreFocus.current) {
+      restoreFocus.current = false;
+      joinButtonRef.current?.focus();
+    }
+  }, [open]);
+
+  const heading = (
+    <h2 id="join-title" ref={headingRef} tabIndex={-1}>
+      Join this drop
+    </h2>
+  );
 
   if (!drop.canJoin.ok) {
     return (
       <section className={`card ${styles.panel}`} aria-labelledby="join-title">
-        <h2 id="join-title">Join this drop</h2>
+        {heading}
         <p className="muted">{drop.canJoin.reason}</p>
       </section>
     );
@@ -182,20 +238,28 @@ function JoinPanel({ drop, onJoin }: { drop: ResidentDropView; onJoin: (card: st
 
   return (
     <section className={`card ${styles.panel}`} aria-labelledby="join-title">
-      <h2 id="join-title">Join this drop</h2>
+      {heading}
       <p>
         Joining places a simulated hold of up to {money(drop.holdCents)} on your card. You can leave any time before{" "}
         {formatDateTime(drop.closesAt)}.
       </p>
       {!open ? (
         <div>
-          <button type="button" className="btn btn-primary" data-testid="join-button" onClick={() => setOpen(true)}>
+          <button
+            ref={joinButtonRef}
+            type="button"
+            className="btn btn-primary"
+            data-testid="join-button"
+            onClick={() => setOpen(true)}
+          >
             Join this drop
           </button>
         </div>
       ) : (
         <form className="stack-sm" onSubmit={submit} noValidate>
-          <Field name="card" label="Card number" hint={`Demo card: ${DEMO_CARD_OK}. Use ${DEMO_CARD_DECLINED} to see a decline.`}>
+          {/* Hand-built field (same classes as <Field>) so the error can carry the shared join-error test id. */}
+          <div className="field">
+            <label htmlFor="card">Card number</label>
             <input
               id="card"
               name="card"
@@ -203,16 +267,25 @@ function JoinPanel({ drop, onJoin }: { drop: ResidentDropView; onJoin: (card: st
               data-testid="card-input"
               inputMode="numeric"
               autoComplete="off"
+              autoFocus
               placeholder={`Demo card: ${DEMO_CARD_OK}`}
               value={card}
               onChange={(e) => {
                 setCard(e.target.value);
                 setError(null);
               }}
-              aria-describedby="card-hint"
+              aria-describedby={error ? "card-error card-hint" : "card-hint"}
               aria-invalid={error ? true : undefined}
             />
-          </Field>
+            <span className="field-hint" id="card-hint">
+              Demo card: {DEMO_CARD_OK}. Use {DEMO_CARD_DECLINED} to see a decline.
+            </span>
+            {error && (
+              <span className="field-error" id="card-error" role="alert" data-testid="join-error">
+                {error}
+              </span>
+            )}
+          </div>
           <p className="small">{holdSentence(drop)}</p>
           <div className="row">
             <button type="submit" className="btn btn-primary" data-testid="join-submit">
@@ -222,6 +295,7 @@ function JoinPanel({ drop, onJoin }: { drop: ResidentDropView; onJoin: (card: st
               type="button"
               className="btn btn-secondary"
               onClick={() => {
+                restoreFocus.current = true;
                 setOpen(false);
                 setError(null);
               }}
@@ -229,11 +303,6 @@ function JoinPanel({ drop, onJoin }: { drop: ResidentDropView; onJoin: (card: st
               Cancel
             </button>
           </div>
-          {error && (
-            <p className="callout callout-bad" role="alert" data-testid="join-error">
-              {error}
-            </p>
-          )}
         </form>
       )}
     </section>
@@ -244,17 +313,32 @@ function YoureInPanel({
   drop,
   mine,
   onLeave,
+  focusHeading,
 }: {
   drop: ResidentDropView;
   mine: NonNullable<ResidentDropView["mine"]>;
   onLeave: () => Result<null>;
+  focusHeading: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const headingRef = useFocusOnMount<HTMLHeadingElement>(focusHeading);
+  const leaveButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
+  // After "Stay in", the leave button re-mounts; hand focus back to it.
+  useEffect(() => {
+    if (!confirming && restoreFocus.current) {
+      restoreFocus.current = false;
+      leaveButtonRef.current?.focus();
+    }
+  }, [confirming]);
 
   return (
     <section className={`card callout-good ${styles.panel}`} aria-labelledby="in-title">
-      <h2 id="in-title">You’re in</h2>
+      <h2 id="in-title" ref={headingRef} tabIndex={-1}>
+        You’re in
+      </h2>
       <p>
         Simulated hold of up to {money(drop.holdCents)} on your card ending {mine.cardLast4}. You joined{" "}
         {formatDateTime(mine.joinedAt)}.
@@ -267,7 +351,13 @@ function YoureInPanel({
       {drop.canLeave.ok ? (
         !confirming ? (
           <div>
-            <button type="button" className="btn btn-danger" data-testid="leave-button" onClick={() => setConfirming(true)}>
+            <button
+              ref={leaveButtonRef}
+              type="button"
+              className="btn btn-danger"
+              data-testid="leave-button"
+              onClick={() => setConfirming(true)}
+            >
               Leave this drop
             </button>
           </div>
@@ -281,6 +371,7 @@ function YoureInPanel({
                 type="button"
                 className="btn btn-danger"
                 data-testid="leave-confirm"
+                autoFocus
                 onClick={() => {
                   const r = onLeave();
                   if (!r.ok) setError(r.error);
@@ -292,6 +383,7 @@ function YoureInPanel({
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => {
+                  restoreFocus.current = true;
                   setConfirming(false);
                   setError(null);
                 }}
@@ -318,15 +410,15 @@ function OutcomePanel({ drop, outcome: o }: { drop: ResidentDropView; outcome: R
   let detail: string;
   if (o.kind === "succeeded" && o.youWereIn && o.yourChargeCents !== null && o.yourSavingsCents !== null) {
     title = `Charged ${money(o.yourChargeCents)} (simulated). You saved ${money(o.yourSavingsCents)}.`;
-    detail = `The goal was reached with ${o.units} ${unitWord(o.units)}, so everyone paid ${money(o.finalPriceCents)}${
-      drop.mine ? ` on the card ending ${drop.mine.cardLast4}` : ""
-    }. Service: ${formatWindow(drop.service.startsAt, drop.service.endsAt)}.`;
+    detail = `The goal was reached with ${o.units} ${unitWord(o.units)}, so everyone paid ${money(o.finalPriceCents)}.${
+      drop.mine ? ` Your card ending ${drop.mine.cardLast4} was charged.` : ""
+    } Service: ${formatWindow(drop.service.startsAt, drop.service.endsAt)}.`;
   } else if (o.kind === "succeeded") {
     title = `This drop closed at ${money(o.finalPriceCents)} with ${o.units} ${unitWord(o.units)}.`;
     detail = "You weren’t in this one, so nothing was charged to you.";
   } else if (o.youWereIn) {
-    title = "Not charged. The goal was missed.";
-    detail = `${o.units} of ${o.goal} units joined by the deadline. Your simulated hold was released.`;
+    title = "Goal missed. No one was charged.";
+    detail = `Your simulated hold was released. ${o.units} of ${o.goal} units joined by the deadline.`;
   } else {
     title = "Goal missed. No one was charged.";
     detail = `${o.units} of ${o.goal} units joined by the deadline, so every hold was released.`;

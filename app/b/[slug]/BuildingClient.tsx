@@ -5,7 +5,7 @@ import { MountGate } from "@/components/MountGate";
 import { DropCard } from "@/components/DropCard";
 import { EmptyState, Stat } from "@/components/States";
 import type { ResidentHome } from "@/lib/hallway";
-import { PastDropItem, money } from "./ResidentBits";
+import { money, outcomeLine } from "./ResidentBits";
 import styles from "./resident.module.css";
 
 // Resident building page (SPEC §12.2). Only the demo resident's own building is visible.
@@ -18,8 +18,7 @@ export default function BuildingClient({ slug }: { slug: string }) {
           return (
             <PrivateBuilding
               requested={h.resident.buildingBySlug(slug)?.name ?? null}
-              homeName={home?.building.name ?? "The Calloway"}
-              homeSlug={home?.building.slug ?? "calloway"}
+              home={home ? { name: home.building.name, slug: home.building.slug } : null}
             />
           );
         }
@@ -29,7 +28,7 @@ export default function BuildingClient({ slug }: { slug: string }) {
   );
 }
 
-function PrivateBuilding({ requested, homeName, homeSlug }: { requested: string | null; homeName: string; homeSlug: string }) {
+function PrivateBuilding({ requested, home }: { requested: string | null; home: { name: string; slug: string } | null }) {
   return (
     <div className="wrap page" data-testid="private-building">
       <div className="card stack" style={{ maxWidth: 620 }}>
@@ -38,12 +37,16 @@ function PrivateBuilding({ requested, homeName, homeSlug }: { requested: string 
           Each building on Hallway has its own page, and only the people who live there can open it. Residents get to theirs by
           scanning the QR code on the poster in their lobby.
         </p>
-        <p className="muted">In this demo you live in {homeName}, so that’s the page you can see.</p>
-        <div>
-          <Link className="btn btn-primary" href={`/b/${homeSlug}`}>
-            Go to {homeName}
-          </Link>
-        </div>
+        {home && (
+          <>
+            <p className="muted">In this demo you live in {home.name}, so that’s the page you can see.</p>
+            <div>
+              <Link className="btn btn-primary" href={`/b/${home.slug}`}>
+                Go to {home.name}
+              </Link>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -104,11 +107,13 @@ function BuildingHome({ home }: { home: ResidentHome }) {
         {home.past.length === 0 ? (
           <EmptyState title="No past drops yet">Once a drop reaches its deadline, you’ll see how it ended here.</EmptyState>
         ) : (
-          <ul className={styles.list}>
+          <div className="grid">
             {home.past.map((d) => (
-              <PastDropItem key={d.id} drop={d} href={`${base}/d/${d.id}`} />
+              <DropCard key={d.id} drop={d} href={`${base}/d/${d.id}`}>
+                <p className={styles.outcome}>{outcomeLine(d)}</p>
+              </DropCard>
             ))}
-          </ul>
+          </div>
         )}
       </section>
     </div>

@@ -5,7 +5,7 @@ import { MountGate } from "@/components/MountGate";
 import { DropCard } from "@/components/DropCard";
 import { EmptyState, Stat } from "@/components/States";
 import { formatDateTime, type ResidentHome } from "@/lib/hallway";
-import { PastDropItem, money } from "../b/[slug]/ResidentBits";
+import { money, outcomeLine } from "../b/[slug]/ResidentBits";
 import styles from "../b/[slug]/resident.module.css";
 
 // "Your drops": open drops you're in, receipts for closed ones, and running totals.
@@ -86,11 +86,13 @@ function YourDrops({ home }: { home: ResidentHome }) {
         {receipts.length === 0 ? (
           <EmptyState title="No receipts yet">When a drop you’re in reaches its deadline, the result shows up here.</EmptyState>
         ) : (
-          <ul className={styles.list}>
+          <div className="grid">
             {receipts.map((d) => (
-              <PastDropItem key={d.id} drop={d} href={`${base}/d/${d.id}`} />
+              <DropCard key={d.id} drop={d} href={`${base}/d/${d.id}`}>
+                <p className={styles.outcome}>{outcomeLine(d)}</p>
+              </DropCard>
             ))}
-          </ul>
+          </div>
         )}
       </section>
     </div>

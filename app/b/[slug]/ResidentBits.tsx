@@ -1,7 +1,4 @@
-import Link from "next/link";
-import { StatusPill } from "@/components/StatusPill";
-import { formatCents, formatDateTime, type Cents, type ResidentDropView } from "@/lib/hallway";
-import styles from "./resident.module.css";
+import { formatCents, type Cents, type ResidentDropView } from "@/lib/hallway";
 
 /** Whole-dollar prices read as "$89"; anything else keeps its cents. */
 export const money = (cents: Cents) => formatCents(cents, { compact: true });
@@ -20,24 +17,4 @@ export function outcomeLine(d: ResidentDropView): string | null {
     return `Closed at ${money(o.finalPriceCents)} with ${o.units} ${unitWord(o.units)}.`;
   }
   return "Goal missed. No one was charged.";
-}
-
-/** A closed drop in a list: title, vendor, close date, status and the outcome line. */
-export function PastDropItem({ drop, href }: { drop: ResidentDropView; href: string }) {
-  return (
-    <li className={`card ${styles.pastItem}`}>
-      <div className="spread">
-        <div>
-          <h3 className={styles.pastTitle}>
-            <Link href={href}>{drop.title}</Link>
-          </h3>
-          <p className="muted small">
-            {drop.vendorName} · closed {formatDateTime(drop.closesAt)}
-          </p>
-        </div>
-        <StatusPill status={drop.status} />
-      </div>
-      <p className={styles.outcome}>{outcomeLine(drop)}</p>
-    </li>
-  );
 }
