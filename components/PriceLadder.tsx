@@ -13,8 +13,9 @@ export function PriceLadder({ drop, showList = true }: { drop: DropCore; showLis
         role="meter"
         aria-label={label}
         aria-valuemin={0}
-        aria-valuemax={drop.tiers[drop.tiers.length - 1].minUnits}
+        aria-valuemax={drop.maxUnits}
         aria-valuenow={drop.count}
+        aria-valuetext={label}
       >
         <div className="meter-fill" style={{ width: `${drop.meterFraction * 100}%` }} />
         {drop.tiers.map((t) => (
