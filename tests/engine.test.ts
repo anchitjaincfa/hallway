@@ -9,6 +9,7 @@ import { feeCents, formatCents, parseDollars } from "@/lib/engine/money";
 import { DAY, DEMO_START, HOUR, formatCountdown, formatTime, parsePacificLocal, pst, toPacificLocal } from "@/lib/engine/time";
 import { reachedTier } from "@/lib/engine/pricing";
 import { load, freshState, safeSnapshot, STORAGE_KEY } from "@/lib/store";
+import { describeClosings } from "@/lib/engine/notices";
 import type { DropDraft, HallwayEvent, World } from "@/lib/engine/types";
 
 const SEED = seedEvents();
@@ -289,6 +290,37 @@ describe("privacy projections at demo start, while drops are live (SPEC §9)", (
   it("closed drops carry no next-tier nudge", () => {
     expect(residentDrop(w, YOU_ID, "d-piebox")!.next).toBeNull();
     expect(residentDrop(w, YOU_ID, "d-deepclean")!.next).toEqual({ minUnits: 15, priceCents: 8900, unitsAway: 4 });
+  });
+});
+
+describe("service window is one day (SPEC §4.6)", () => {
+  it("rejects a window that crosses midnight and accepts one ending at midnight", () => {
+    const w = world();
+    const draft = (startsAt: number, endsAt: number): DropDraft => ({
+      buildingId: "b-calloway", title: "Night shift", description: "Testing the service window rule.", category: "cleaning",
+      regularPriceCents: 12500, tiers: [{ minUnits: 4, priceCents: 10000 }], maxUnits: 6, closesAt: pst(2026, 12, 17, 20, 0),
+      service: { startsAt, endsAt, slotMinutes: 60, crews: 1 },
+    });
+    expect(validateDropDraft(draft(pst(2026, 12, 17, 21, 0), pst(2026, 12, 18, 9, 0)), CATALOG.buildings[0], w.now).service).toMatch(/same day/);
+    expect(validateDropDraft(draft(pst(2026, 12, 18, 18, 0), pst(2026, 12, 19, 0, 0)), CATALOG.buildings[0], w.now).service).toBe(undefined);
+  });
+  it("vendor view says whether approval is still possible", () => {
+    const at = (t: number) => fold(CATALOG, SEED, [], t);
+    expect(vendorDrop(at(DEMO_START), "v-foldfetch", "d-laundry")?.approvalOpen).toBe(true);
+  });
+});
+
+describe("demo clock banner", () => {
+  it("names what closed, with counts, prices and only your own charge", () => {
+    const joined = [{ type: "joined", at: DEMO_START, dropId: "d-deepclean", residentId: YOU_ID, cardLast4: "4242" } as const];
+    const before = pst(2026, 12, 17, 20, 0);
+    const w = fold(CATALOG, SEED, joined, pst(2026, 12, 18, 23, 59));
+    const text = describeClosings(w, YOU_ID, before)!;
+    expect(text).toContain("Deep clean");
+    expect(text).toContain("Goal reached: 15 units at $89 each. You were charged $89 (simulated).");
+    expect(text).toMatch(/Linden Court closed Thu, Dec 17, 10:00 PM\. Goal missed with \d+ of \d+ units, so nobody was charged\./);
+    expect(text.match(/"?\b\d{1,2}[A-H]\b/g)).toBeNull();
+    expect(describeClosings(w, YOU_ID, w.now)).toBeNull();
   });
 });
 

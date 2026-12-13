@@ -52,8 +52,8 @@ function Poster({ h }: { h: Hallway }) {
         <h2 className={styles.headline}>Group rates for {building.name}, from local services</h2>
         <div className={styles.lines}>
           <p>Cleaners, farms and repair shops near us post a group rate for our building. The more neighbors who join, the lower it goes.</p>
-          <p>When you join, your card gets a hold, not a charge. Nobody pays unless enough neighbors join before the deadline.</p>
-          <p>It&apos;s free for residents. Building staff only see how many units joined, never who.</p>
+          <p>We put a hold on your card. You&apos;re charged only if enough neighbors join before the deadline.</p>
+          <p>It&apos;s free for residents. Staff see how many units joined. They don&apos;t see which units.</p>
         </div>
         <div className={styles.qrBlock}>
           <div
@@ -68,9 +68,8 @@ function Poster({ h }: { h: Hallway }) {
             <p className={styles.url} data-testid="poster-url">
               {url}
             </p>
-            <p className={styles.codeLabel}>Building code</p>
-            <p className={styles.code} data-testid="poster-join-code">
-              {building.joinCode}
+            <p className={styles.codeLabel} data-testid="poster-scan-note">
+              Scanning the code is all a resident needs.
             </p>
           </div>
         </div>

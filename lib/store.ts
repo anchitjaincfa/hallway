@@ -122,15 +122,20 @@ export class HallwayStore {
     this.set({ ...p, userEvents: [...p.userEvents, ...events] });
   }
 
-  advance(kind: "hour" | "day") {
+  advance(kind: "hour" | "day", describe?: (before: Ms, world: World) => string | null) {
     const p = this.snapshot.persisted;
-    this.set({ ...p, nowMs: p.nowMs + (kind === "hour" ? HOUR : DAY) });
+    this.moveTo(p.nowMs + (kind === "hour" ? HOUR : DAY), describe);
   }
 
-  jumpTo(ms: Ms) {
+  jumpTo(ms: Ms, describe?: (before: Ms, world: World) => string | null) {
+    if (ms <= this.snapshot.persisted.nowMs) return; // the clock only moves forward
+    this.moveTo(ms, describe);
+  }
+
+  private moveTo(ms: Ms, describe?: (before: Ms, world: World) => string | null) {
     const p = this.snapshot.persisted;
-    if (ms <= p.nowMs) return; // the clock only moves forward
-    this.set({ ...p, nowMs: ms });
+    const next = { ...p, nowMs: ms };
+    this.set(next, describe ? describe(p.nowMs, worldOf(next)) : null);
   }
 
   setManagerBuilding(id: string) {

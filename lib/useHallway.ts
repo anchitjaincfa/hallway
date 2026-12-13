@@ -1,7 +1,7 @@
 "use client";
 // The facade, part 2 (SPEC §12): the one client hook. Pure helpers live in `lib/hallway.ts`.
 import { useMemo, useSyncExternalStore } from "react";
-import type { DropDraft, HallwayEvent, Ms, Result } from "./engine/types";
+import type { DropDraft, HallwayEvent, Ms, Result, World } from "./engine/types";
 import {
   buildingBySlug,
   buildingOptions,
@@ -16,19 +16,26 @@ import { approveCommand, createDropCommand, declineCommand, joinCommand, leaveCo
 import { statusOf } from "./engine/fold";
 import { browserStore, seed, type Snapshot } from "./store";
 import { DEMO_VENDOR_ID, YOU_ID } from "./seed";
+import { describeClosings } from "./engine/notices";
+
+const closings = (before: Ms, world: World) => describeClosings(world, YOU_ID, before);
 
 function bind(snap: Snapshot) {
   const store = browserStore();
   const { world, persisted } = snap;
   const managerBuildingId = persisted.managerBuildingId;
-  const nextClose = (() => {
-    let best: Ms | null = null;
+  const next = (() => {
+    let best: { at: Ms; title: string; buildingName: string } | null = null;
     for (const s of world.drops.values()) {
       const st = statusOf(s, world.now);
-      if ((st === "live" || st === "full" || st === "pending") && (best === null || s.drop.closesAt < best)) best = s.drop.closesAt;
+      if ((st === "live" || st === "full" || st === "pending") && (best === null || s.drop.closesAt < best.at)) {
+        const b = world.catalog.buildings.find((x) => x.id === s.drop.buildingId)!;
+        best = { at: s.drop.closesAt, title: s.drop.title, buildingName: b.name };
+      }
     }
     return best;
   })();
+  const nextClose = next?.at ?? null;
   /** Commands always run against the latest state, not the snapshot this render was bound to. */
   const live = () => store.getSnapshot();
   const commit = (r: Result<HallwayEvent>): Result<null> => {
@@ -72,9 +79,11 @@ function bind(snap: Snapshot) {
     },
     demo: {
       nextClose,
-      advance: (kind: "hour" | "day") => store.advance(kind),
+      /** e.g. "Deep clean, The Calloway" — which drop the next jump will close. */
+      nextCloseLabel: next ? `${next.title}, ${next.buildingName}` : null,
+      advance: (kind: "hour" | "day") => store.advance(kind, closings),
       jumpToNextClose: () => {
-        if (nextClose !== null) store.jumpTo(nextClose);
+        if (nextClose !== null) store.jumpTo(nextClose, closings);
       },
       /** Demo control: n invented neighbors join a drop now (normal join rules apply). */
       addNeighbors: (dropId: string, n: number): Result<number> => {

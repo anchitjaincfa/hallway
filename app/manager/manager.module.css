@@ -95,3 +95,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.residentLink {
+  margin: 0.75rem 0 0;
+}

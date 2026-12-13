@@ -6,7 +6,7 @@ import { check, statusOf } from "./fold";
 import { currentPriceCents, goalOf, holdCents, meterFraction, nextTier, reachedTier, tierMarkerFraction } from "./pricing";
 import { settle, stopSheet, type Stop } from "./settle";
 import { statement } from "./money";
-import { validateDropDraft, type FieldErrors } from "./validate";
+import { APPROVAL_CUTOFF_MS, validateDropDraft, type FieldErrors } from "./validate";
 
 export type Check = { ok: true } | { ok: false; reason: string };
 
@@ -183,6 +183,44 @@ export function residentHome(world: World, residentId: string): ResidentHome | n
 }
 
 /** Public, non-private facts about a building (for the "this page is private" screen). */
+export interface ClosedDrop {
+  id: string;
+  title: string;
+  buildingName: string;
+  closesAt: Ms;
+  status: "succeeded" | "missed" | "expired";
+  units: number;
+  goal: number;
+  finalPriceCents: Cents | null;
+  /** The visitor's own charge, or null if they weren't in (or nobody was charged). */
+  yourChargeCents: Cents | null;
+}
+
+/** Drops whose deadline fell in (fromMs, world.now], oldest first. Counts and prices only (SPEC §9). */
+export function closedBetween(world: World, residentId: string, fromMs: Ms): ClosedDrop[] {
+  const out: ClosedDrop[] = [];
+  for (const state of world.drops.values()) {
+    const { drop } = state;
+    if (drop.closesAt <= fromMs || drop.closesAt > world.now) continue;
+    const status = statusOf(state, world.now);
+    if (status !== "succeeded" && status !== "missed" && status !== "expired") continue;
+    const s = settle(state, world.now);
+    const building = world.catalog.buildings.find((b) => b.id === drop.buildingId)!;
+    out.push({
+      id: drop.id,
+      title: drop.title,
+      buildingName: building.name,
+      closesAt: drop.closesAt,
+      status,
+      units: state.commitments.size,
+      goal: goalOf(drop.tiers),
+      finalPriceCents: s?.kind === "succeeded" ? s.finalPriceCents! : null,
+      yourChargeCents: s?.kind === "succeeded" ? (s.charges.get(residentId) ?? null) : null,
+    });
+  }
+  return out.sort((a, b) => a.closesAt - b.closesAt || a.id.localeCompare(b.id));
+}
+
 export function buildingBySlug(world: World, slug: string) {
   const b = world.catalog.buildings.find((x) => x.slug === slug);
   return b ? { name: b.name, slug: b.slug, city: b.city, units: b.units } : null;
@@ -278,6 +316,8 @@ export interface MoneyStatement {
 
 export interface VendorDropView extends DropCore {
   approval: "pending" | "approved" | "declined";
+  /** Pending and still more than the approval cutoff before the deadline (SPEC §4). */
+  approvalOpen: boolean;
   declineReason: string | null;
   /** If the drop closed right now at the current count (live/full only, null below goal). */
   projected: MoneyStatement | null;
@@ -297,6 +337,7 @@ function vendorView(world: World, state: DropState, withStops: boolean): VendorD
     ...c,
     service: { ...state.drop.service },
     approval: state.approval.state,
+    approvalOpen: state.approval.state === "pending" && world.now < state.drop.closesAt - APPROVAL_CUTOFF_MS,
     declineReason: state.approval.state === "declined" ? state.approval.reason : null,
     projected,
     statement: s?.kind === "succeeded" ? statement(s.units, s.finalPriceCents!) : null,

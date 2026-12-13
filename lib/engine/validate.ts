@@ -1,5 +1,5 @@
 import type { Building, DropDraft, Ms } from "./types";
-import { DAY, HOUR, MINUTE } from "./time";
+import { DAY, HOUR, MINUTE, formatDate } from "./time";
 
 export const MAX_WINDOW_MS = 7 * DAY;
 export const MIN_WINDOW_MS = HOUR;
@@ -86,6 +86,9 @@ export function validateDropDraft(draft: DropDraft, building: Building | undefin
     e.service = "Service must start after the deadline.";
   } else if (s.endsAt <= s.startsAt) {
     e.service = "Service must end after it starts.";
+  } else if (formatDate(s.startsAt) !== formatDate(s.endsAt - 1)) {
+    // SPEC §4.6: one service day, so the stop sheet never schedules a 2am visit.
+    e.service = "Service has to start and end on the same day (Pacific time).";
   } else if (s.endsAt - s.startsAt > MAX_SERVICE_MS) {
     e.service = "Keep the service window to one day (12 hours or less).";
   } else if (!isInt(s.slotMinutes) || s.slotMinutes < 5 || s.slotMinutes > 240) {

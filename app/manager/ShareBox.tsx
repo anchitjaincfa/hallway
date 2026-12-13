@@ -8,17 +8,17 @@ import styles from "./manager.module.css";
 
 const COPY_FAILED = "Select the text and copy it.";
 
-/** Ways a manager hands Hallway to residents: the lobby poster, the join code, a newsletter blurb. */
+/** Ways a manager hands Hallway to residents: the lobby poster and a newsletter blurb. */
 export function ShareBox({ building }: { building: ManagerDashboard["building"] }) {
   const origin = useOrigin();
   const [copyStatus, setCopyStatus] = useState("");
   const url = `${origin}/b/${building.slug}`;
   const blurb =
     `Hallway is now a free perk for ${building.name} residents. Local services post group rates for our building, ` +
-    `and the price goes down as more neighbors join. When you join, your card gets a hold, not a charge. ` +
+    `and the price goes down as more neighbors join. We put a hold on your card. You're charged only if enough neighbors join before the deadline. ` +
     `If enough units sign up before the deadline, everyone pays the group price. If not, nobody pays anything. ` +
-    `Building staff only see how many units joined, never who. ` +
-    `Sign up at ${url} with the building code ${building.joinCode}.`;
+    `Staff see how many units joined. They don't see which units. ` +
+    `See what's open for our building at ${url}.`;
 
   const copy = () => {
     if (typeof navigator === "undefined" || !navigator.clipboard) {
@@ -37,22 +37,15 @@ export function ShareBox({ building }: { building: ManagerDashboard["building"] 
         <h2 id="share-title">Share Hallway with residents</h2>
         <p className="muted">Hallway is free for residents. Most buildings put a poster in the lobby and mention it once in the newsletter.</p>
       </div>
-      <div className={styles.shareGrid}>
-        <div className="stack-sm">
-          <h3>Lobby poster</h3>
-          <p className="small">A letter-size page with a QR code that opens your building&apos;s page.</p>
-          <div>
-            <Link href="/manager/poster" className="btn btn-secondary" data-testid="manager-poster-link">
-              Open the poster
-            </Link>
-          </div>
-        </div>
-        <div className="stack-sm">
-          <h3>Building code</h3>
-          <p className="small">Residents enter this when they sign up.</p>
-          <p className={styles.code} data-testid="manager-join-code">
-            {building.joinCode}
-          </p>
+      <div className="stack-sm">
+        <h3>Lobby poster</h3>
+        <p className="small">
+          A letter-size page with a QR code that opens your building&apos;s page. Scanning the code is all a resident needs.
+        </p>
+        <div>
+          <Link href="/manager/poster" className="btn btn-secondary" data-testid="manager-poster-link">
+            Open the poster
+          </Link>
         </div>
       </div>
       <div className="field">

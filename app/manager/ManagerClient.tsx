@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type RefObject } from "react";
 import { MountGate } from "@/components/MountGate";
 import { DropCard } from "@/components/DropCard";
@@ -64,8 +65,7 @@ function Dashboard({ h }: { h: Hallway }) {
       </section>
 
       <p className="callout small">
-        You see how many units joined each drop, never who joined or which apartment they live in. Residents
-        only see a drop after you approve it.
+        Staff see how many units joined. They don&apos;t see which units. Residents only see a drop after you approve it.
       </p>
 
       <p role="status" aria-live="polite" className={statusText ? "callout callout-good" : "visually-hidden"} data-testid="manager-status">
@@ -89,6 +89,8 @@ function DashboardBody({
   pendingHeading: RefObject<HTMLHeadingElement | null>;
 }) {
   const { stats } = dash;
+  // The resident pages only exist for the demo resident's own building.
+  const residentSlug = h.resident.home()?.building.slug ?? null;
   return (
     <>
       <section aria-labelledby="stats-title">
@@ -96,7 +98,7 @@ function DashboardBody({
           Building numbers
         </h2>
         <div className={`card ${styles.stats}`}>
-          <Stat label="Households signed up" value={dash.residentsOnHallway} testId="manager-stat-residents" />
+          <Stat label="Units signed up" value={dash.residentsOnHallway} testId="manager-stat-residents" />
           <Stat label="Open drops" value={stats.liveDrops} testId="manager-stat-live" />
           <Stat label="Units joined in open drops" value={stats.unitsInLiveDrops} testId="manager-stat-units" />
           <Stat
@@ -133,7 +135,9 @@ function DashboardBody({
         ) : (
           <div className="grid">
             {dash.live.map((d) => (
-              <DropCard key={d.id} drop={d} />
+              <DropCard key={d.id} drop={d}>
+                <ResidentViewLink drop={d} residentSlug={residentSlug} />
+              </DropCard>
             ))}
           </div>
         )}
@@ -148,6 +152,7 @@ function DashboardBody({
             {dash.closed.map((d) => (
               <DropCard key={d.id} drop={d}>
                 <ClosedOutcome drop={d} />
+                <ResidentViewLink drop={d} residentSlug={residentSlug} />
               </DropCard>
             ))}
           </div>
@@ -159,6 +164,20 @@ function DashboardBody({
   );
 }
 
+const RESIDENT_VISIBLE = new Set(["live", "full", "succeeded", "missed"]);
+
+/** "See what residents see": only for drops residents can see, in the building the demo resident lives in. */
+function ResidentViewLink({ drop, residentSlug }: { drop: ManagerDropView; residentSlug: string | null }) {
+  if (!residentSlug || drop.buildingSlug !== residentSlug || !RESIDENT_VISIBLE.has(drop.status)) return null;
+  return (
+    <p className={`small ${styles.residentLink}`}>
+      <Link href={`/b/${drop.buildingSlug}/d/${drop.id}`} data-testid={`manager-resident-link-${drop.id}`}>
+        See what residents see →
+      </Link>
+    </p>
+  );
+}
+
 function ClosedOutcome({ drop }: { drop: ManagerDropView }) {
   let text: string;
   let detail: string | null = null;
@@ -167,8 +186,8 @@ function ClosedOutcome({ drop }: { drop: ManagerDropView }) {
   } else if (drop.status === "expired") {
     text = "Expired before anyone approved it. Residents never saw it.";
   } else if (drop.outcome?.kind === "succeeded" && drop.outcome.finalPriceCents !== null) {
-    text = `Reached its goal. ${drop.outcome.units} units paid ${formatCents(drop.outcome.finalPriceCents, { compact: true })} each.`;
-    detail = `Residents saved ${formatCents(drop.outcome.residentSavingsCents, { compact: true })} together.`;
+    text = `Reached its goal. ${drop.outcome.units} units paid ${formatCents(drop.outcome.finalPriceCents, { compact: true })} each (simulated).`;
+    detail = `Residents saved ${formatCents(drop.outcome.residentSavingsCents, { compact: true })} together (simulated).`;
   } else if (drop.outcome?.kind === "missed") {
     text = "Goal missed. No one was charged.";
     detail = `${drop.outcome.units} of ${drop.goal} units joined.`;

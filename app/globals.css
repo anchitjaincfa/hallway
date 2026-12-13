@@ -9,6 +9,8 @@
   --muted: #4b5563; /* 7.5:1 on white */
   --line: #e3e7ec;
   --line-strong: #c4ccd5;
+  /* Form-control borders need 3:1 against white (WCAG 1.4.11): #6b7280 is 4.8:1. */
+  --line-input: #6b7280;
   --accent: #0b6b4f; /* 6.6:1 on white */
   --accent-hover: #08573f;
   --accent-soft: #e6f2ed;
@@ -52,7 +54,7 @@ img, svg { max-width: 100%; }
 .stack-sm { display: flex; flex-direction: column; gap: 0.5rem; }
 .row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }
 /* A plain secondary line above a title (no uppercase kicker styling, by design). */
@@ -115,7 +117,7 @@ img, svg { max-width: 100%; }
 .field-hint { font-size: 0.825rem; color: var(--muted); }
 .field-error { font-size: 0.85rem; color: var(--danger); font-weight: 600; }
 .input, .select, .textarea {
-  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong);
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-input);
   border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; min-height: 44px; width: 100%;
 }
 .textarea { min-height: 90px; resize: vertical; }
@@ -147,6 +149,10 @@ img, svg { max-width: 100%; }
 .demobar strong { color: #fff; }
 .demobar button { font: inherit; font-size: 0.8rem; font-weight: 600; color: #e5e9f0; background: transparent; border: 1px solid #475569; border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; min-height: 32px; }
 .demobar button:hover { border-color: #e5e9f0; }
+.demobar button:disabled { opacity: 0.55; cursor: not-allowed; }
+.demobar :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.demobar-note { margin-left: auto; }
+@media (max-width: 600px) { .demobar-note { display: none; } }
 .demobar .tag { background: #1e293b; border-radius: 4px; padding: 0.1rem 0.45rem; font-size: 0.75rem; font-weight: 600; }
 .notice { background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid #f0d9a6; font-size: 0.9rem; }
 .notice .wrap { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 40px; }

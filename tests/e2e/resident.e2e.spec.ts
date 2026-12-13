@@ -49,13 +49,19 @@ test("a non-demo card is refused", async ({ page }) => {
 test("join the deep clean and pay $89 at the deadline", async ({ page }) => {
   await open(page, DEEP);
   await expect(page.getByText(/We place a simulated hold of up to \$109\./)).toHaveCount(0);
+  await expect(page.getByText("With 4 more units, the price drops to $89.")).toBeVisible();
   await page.getByTestId("join-button").click();
-  await expect(page.getByText("We place a simulated hold of up to $109. You pay $109, or less if more neighbors are in at the deadline ($89 at 15+).")).toBeVisible();
+  await expect(
+    page.getByText(
+      "We place a simulated hold of up to $109. You pay $109, or less if more neighbors are in at the deadline ($89 at 15+). If fewer than 8 units are in at the deadline, nobody is charged.",
+    ),
+  ).toBeVisible();
   await page.getByTestId("card-input").fill(OK_CARD);
   await page.getByTestId("join-submit").click();
   await expect(count(page, "d-deepclean")).toHaveText("12");
   await expect(page.getByTestId("leave-button")).toBeVisible();
   await expect(page.getByText(/card ending 4242/)).toBeVisible();
+  await expect(page.getByText("To see how this ends, press Jump to next deadline in the dark bar at the top.")).toBeVisible();
 
   await jump(page, "Wed, Dec 16, 8:00 PM"); // produce box closes
   await jump(page, "Thu, Dec 17, 10:00 PM"); // another building's drop closes
@@ -226,4 +232,20 @@ test("a full drop says so and can't be joined", async ({ page }) => {
   await expect(page.getByText("This drop is full.")).toBeVisible();
   await expect(page.getByTestId("join-button")).toHaveCount(0);
   await expect(add).toHaveCount(0);
+});
+
+test("once the count passes a cheaper tier, the join sentence names today's price and the next step", async ({ page }) => {
+  await open(page, DEEP);
+  await page.getByTestId("demo-add-neighbors").click();
+  await expect(count(page, "d-deepclean")).toHaveText("14");
+  await page.getByTestId("demo-add-neighbors").click();
+  await expect(count(page, "d-deepclean")).toHaveText("17");
+  await expect(page.getByText("With 8 more units, the price drops to $79.")).toBeVisible();
+  await page.getByTestId("join-button").click();
+  await expect(
+    page.getByText(
+      "We place a simulated hold of up to $109. At today's count you'd pay $89, never more than $109. With 8 more units the price drops to $79. If fewer than 8 units are in at the deadline, nobody is charged.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/or less if more neighbors/)).toHaveCount(0);
 });
