@@ -53,6 +53,21 @@ interface FormState {
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
 
+/** Form order, for focusing the first invalid field after a failed submit. */
+const FIELD_ORDER: DraftField[] = [
+  "buildingId",
+  "title",
+  "description",
+  "category",
+  "regularPriceCents",
+  "tiers",
+  "maxUnits",
+  "closesAt",
+  "service",
+];
+/** Group fields have no single input with the field's id; focus their first input. */
+const FOCUS_TARGET: Partial<Record<DraftField, string>> = { tiers: "tier-0-units", service: "serviceStart" };
+
 /** "YYYY-MM-DD" part of a datetime-local value. */
 const datePart = (local: string) => local.slice(0, 10);
 
@@ -173,6 +188,8 @@ function NewDropForm({ h }: { h: Hallway }) {
     }
     setCreateErrors(r.fields);
     setFormError(r.error);
+    const first = FIELD_ORDER.find((f) => r.fields[f]);
+    if (first) document.getElementById(FOCUS_TARGET[first] ?? first)?.focus();
   };
 
   return (
@@ -183,7 +200,7 @@ function NewDropForm({ h }: { h: Hallway }) {
       <header>
         <h1>Post a drop</h1>
         <p className="lede">
-          Pick one building, set your regular price and a ladder of group prices. The building manager approves it, then
+          Pick one building, set your regular price and a ladder of group prices. The property manager approves it, then
           residents join with a card hold. If the goal isn&apos;t reached by the deadline, nobody pays.
         </p>
       </header>
@@ -195,8 +212,6 @@ function NewDropForm({ h }: { h: Hallway }) {
               id="buildingId"
               className="select"
               value={form.buildingId}
-              aria-invalid={invalid("buildingId")}
-              aria-describedby={describedBy("buildingId")}
               onChange={(e) => update({ buildingId: e.target.value })}
               onBlur={touch("buildingId")}
             >
@@ -213,8 +228,6 @@ function NewDropForm({ h }: { h: Hallway }) {
               id="title"
               className="input"
               value={form.title}
-              aria-invalid={invalid("title")}
-              aria-describedby={describedBy("title") ?? "title-hint"}
               onChange={(e) => update({ title: e.target.value })}
               onBlur={touch("title")}
             />
@@ -225,8 +238,6 @@ function NewDropForm({ h }: { h: Hallway }) {
               id="description"
               className="textarea"
               value={form.description}
-              aria-invalid={invalid("description")}
-              aria-describedby={describedBy("description") ?? "description-hint"}
               onChange={(e) => update({ description: e.target.value })}
               onBlur={touch("description")}
             />
@@ -238,8 +249,6 @@ function NewDropForm({ h }: { h: Hallway }) {
                 id="category"
                 className="select"
                 value={form.category}
-                aria-invalid={invalid("category")}
-                aria-describedby={describedBy("category")}
                 onChange={(e) => update({ category: e.target.value as Category })}
                 onBlur={touch("category")}
               >
@@ -256,8 +265,6 @@ function NewDropForm({ h }: { h: Hallway }) {
                 className="input"
                 inputMode="decimal"
                 value={form.regular}
-                aria-invalid={invalid("regularPriceCents")}
-                aria-describedby={describedBy("regularPriceCents") ?? "regularPriceCents-hint"}
                 onChange={(e) => update({ regular: e.target.value })}
                 onBlur={touch("regularPriceCents")}
               />
@@ -329,8 +336,6 @@ function NewDropForm({ h }: { h: Hallway }) {
                 className="input"
                 inputMode="numeric"
                 value={form.maxUnits}
-                aria-invalid={invalid("maxUnits")}
-                aria-describedby={describedBy("maxUnits") ?? "maxUnits-hint"}
                 onChange={(e) => update({ maxUnits: e.target.value })}
                 onBlur={touch("maxUnits")}
               />
@@ -341,8 +346,6 @@ function NewDropForm({ h }: { h: Hallway }) {
                 type="datetime-local"
                 className="input"
                 value={form.closesAt}
-                aria-invalid={invalid("closesAt")}
-                aria-describedby={describedBy("closesAt") ?? "closesAt-hint"}
                 onChange={(e) => update({ closesAt: e.target.value })}
                 onBlur={touch("closesAt")}
               />
@@ -416,8 +419,16 @@ function NewDropForm({ h }: { h: Hallway }) {
           </div>
 
           <div className="row">
-            <button type="submit" className="btn btn-primary" data-testid="create-submit" disabled={busy}>
-              {busy ? "Sending…" : "Send to the building manager"}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              data-testid="create-submit"
+              disabled={busy}
+              // Keep focus where it is on mousedown: otherwise the field's blur reveals its error,
+              // the layout shifts, and the click lands below the button and never submits.
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {busy ? "Sending…" : "Send to the property manager"}
             </button>
             <span className="muted small">It stays hidden from residents until the manager approves it.</span>
           </div>
@@ -464,13 +475,13 @@ function PreviewPanel({ preview }: { preview: DraftPreview }) {
                   <div className={`${styles.previewItem} ${below.cliff ? styles.cliff : ""}`} data-testid={`preview-short-${i + 1}`}>
                     <p>
                       <strong>If {plural(below.statement.units, "unit")} join</strong>, residents pay{" "}
-                      {formatCents(below.statement.priceCents)} each.
+                      {formatCents(below.statement.priceCents, { compact: true })} each.
                     </p>
                     <StatementLine s={below.statement} />
                     {below.cliff && (
                       <p>
-                        Heads up: one more unit unlocks the lower price for everyone, and your gross goes down. Check that the
-                        next tier is worth it.
+                        Heads up: one more unit moves everyone to the lower price and your gross goes down. Check that the next
+                        tier is worth it.
                       </p>
                     )}
                   </div>
@@ -480,7 +491,7 @@ function PreviewPanel({ preview }: { preview: DraftPreview }) {
                     <strong>
                       If {plural(s.units, "unit")} join{i === 0 ? " (the goal)" : ""}
                     </strong>
-                    , residents pay {formatCents(s.priceCents)} each.
+                    , residents pay {formatCents(s.priceCents, { compact: true })} each.
                   </p>
                   <StatementLine s={s} />
                 </div>
@@ -490,7 +501,7 @@ function PreviewPanel({ preview }: { preview: DraftPreview }) {
           {atCapacity && (
             <li className={styles.previewItem} data-testid="preview-capacity">
               <p>
-                <strong>If it fills all {plural(atCapacity.units, "spot")}</strong>, residents pay {formatCents(atCapacity.priceCents)} each.
+                <strong>If it fills all {plural(atCapacity.units, "spot")}</strong>, residents pay {formatCents(atCapacity.priceCents, { compact: true })} each.
               </p>
               <StatementLine s={atCapacity} />
             </li>

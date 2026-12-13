@@ -82,6 +82,53 @@ test("missed drop says nobody paid and shows no stop sheet or unit labels", asyn
   expect(text).not.toMatch(/\b\d{1,2}[A-H]\b/);
 });
 
+test("a pending drop too close to its deadline says it can't be approved", async ({ page }) => {
+  await page.goto("/vendor/new");
+  await page.getByTestId("create-submit").click();
+  await expect(page).toHaveURL(/\/vendor\/d\/d-u1$/);
+  // Default deadline: Thu, Dec 17, 8:00 PM. Approval closes an hour before it.
+  const clock = page.getByTestId("clock-now");
+  for (const day of ["Tue, Dec 15", "Wed, Dec 16", "Thu, Dec 17"]) {
+    await page.getByTestId("clock-plus-day").click();
+    await expect(clock).toHaveText(`${day}, 9:00 AM`);
+  }
+  for (const hour of ["10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM"]) {
+    await page.getByTestId("clock-plus-hour").click();
+    await expect(clock).toHaveText(`Thu, Dec 17, ${hour}`);
+  }
+  await expect(page.getByTestId("vendor-approval")).toContainText("Waiting for the property manager");
+  await page.getByTestId("clock-plus-hour").click();
+  await expect(clock).toHaveText("Thu, Dec 17, 7:00 PM");
+  await expect(page.getByTestId("vendor-drop-status")).toHaveText("Waiting for approval");
+  await expect(page.getByTestId("vendor-approval")).toHaveText(
+    "It's too close to the deadline for the property manager to approve it. Post it again with a later deadline.",
+  );
+  await expect(page.getByText("Want to see it go live")).toHaveCount(0);
+});
+
+test("a service window that crosses midnight is rejected", async ({ page }) => {
+  await page.goto("/vendor/new");
+  // Default deadline is Thu, Dec 17, 8:00 PM; 9 PM to 9 AM is 12 hours but spans two days.
+  await page.locator("#serviceStart").fill("2026-12-17T21:00");
+  await page.locator("#serviceEnd").fill("2026-12-18T09:00");
+  await page.getByTestId("create-submit").click();
+  await expect(page.getByTestId("field-error-service")).toHaveText("Service has to start and end on the same day (Pacific time).");
+  await expect(page).toHaveURL(/\/vendor\/new$/);
+  const start = page.locator("#serviceStart");
+  await expect(start).toBeFocused();
+  await expect(start).toHaveAttribute("aria-invalid", "true");
+  await expect(start).toHaveAttribute("aria-describedby", /\bservice-error\b/);
+  await expect(page.locator("#crews")).toHaveAttribute("aria-describedby", /\bservice-error\b/);
+});
+
+test("vendor detail links to the resident view only when residents can open it", async ({ page }) => {
+  await page.goto("/vendor/d/d-deepclean");
+  await expect(page.getByTestId("vendor-resident-link")).toHaveAttribute("href", "/b/calloway/d/d-deepclean");
+  await page.goto("/vendor/d/d-harbor-windows");
+  await expect(page.getByTestId("vendor-gross")).toBeVisible();
+  await expect(page.getByTestId("vendor-resident-link")).toHaveCount(0);
+});
+
 test("unknown and other vendors' drops render not-found", async ({ page }) => {
   await page.goto("/vendor/d/d-producebox");
   await expect(page.getByTestId("not-found")).toBeVisible();
@@ -98,6 +145,8 @@ test("create flow: tier error after submit, then a pending drop", async ({ page 
   await page.getByTestId("create-submit").click();
   await expect(page.getByTestId("field-error-tiers")).toBeVisible();
   await expect(page.getByTestId("field-error-tiers")).toContainText("Tier 2");
+  // Focus moves to the first invalid field.
+  await expect(page.locator("#tier-0-units")).toBeFocused();
   await expect(page).toHaveURL(/\/vendor\/new$/);
 
   await page.locator("#tier-1-price").fill("89");
@@ -105,7 +154,7 @@ test("create flow: tier error after submit, then a pending drop", async ({ page 
   await page.getByTestId("create-submit").click();
   await expect(page).toHaveURL(/\/vendor\/d\/d-u1$/);
   await expect(page.getByTestId("vendor-drop-status")).toHaveText("Waiting for approval");
-  await expect(page.getByTestId("vendor-approval")).toContainText("Waiting for the building manager");
+  await expect(page.getByTestId("vendor-approval")).toContainText("Waiting for the property manager");
 
   await page.goto("/vendor");
   await expect(page.getByTestId("vendor-drop-d-u1")).toBeVisible();

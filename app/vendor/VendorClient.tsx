@@ -9,9 +9,13 @@ import styles from "./vendor.module.css";
 
 function approvalLine(d: VendorDropView): string {
   if (d.status === "expired") return "Never approved before the deadline, so it expired.";
-  if (d.approval === "pending") return "Waiting for the building manager to approve.";
-  if (d.approval === "declined") return d.declineReason ? `Declined by the building manager: ${d.declineReason}` : "Declined by the building manager.";
-  return "Approved by the building manager.";
+  if (d.approval === "pending") {
+    return d.approvalOpen
+      ? "Waiting for the property manager to approve."
+      : "Too close to the deadline to be approved. Post it again with a later deadline.";
+  }
+  if (d.approval === "declined") return d.declineReason ? `Declined by the property manager: ${d.declineReason}` : "Declined by the property manager.";
+  return "Approved by the property manager.";
 }
 
 // M3 owner: Agent C.
@@ -43,12 +47,12 @@ export default function VendorClient() {
 
             <section className={`card ${styles.totals}`} aria-label="Your totals">
               <Stat label="Paid out to you so far (simulated)" value={formatCents(totals.payoutCents)} testId="vendor-total-payout" />
-              <Stat label="Live drops" value={totals.live} testId="vendor-total-live" />
+              <Stat label="Open drops" value={totals.live} testId="vendor-total-live" />
               <Stat label="Waiting for approval" value={totals.pending} testId="vendor-total-pending" />
             </section>
 
             <p className="muted small">
-              You set the price ladder for one building at a time. Residents only see a drop after their building manager
+              You set the price ladder for one building at a time. Residents only see a drop after their property manager
               approves it, and nobody is charged unless the goal is reached. Payouts in this demo are simulated.
             </p>
 
