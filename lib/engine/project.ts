@@ -6,7 +6,7 @@ import { check, statusOf } from "./fold";
 import { currentPriceCents, goalOf, holdCents, meterFraction, nextTier, reachedTier, tierMarkerFraction } from "./pricing";
 import { settle, stopSheet, type Stop } from "./settle";
 import { statement } from "./money";
-import { validateDropDraft, type FieldErrors } from "./validate";
+import { APPROVAL_CUTOFF_MS, validateDropDraft, type FieldErrors } from "./validate";
 
 export type Check = { ok: true } | { ok: false; reason: string };
 
@@ -316,6 +316,8 @@ export interface MoneyStatement {
 
 export interface VendorDropView extends DropCore {
   approval: "pending" | "approved" | "declined";
+  /** Pending and still more than the approval cutoff before the deadline (SPEC §4). */
+  approvalOpen: boolean;
   declineReason: string | null;
   /** If the drop closed right now at the current count (live/full only, null below goal). */
   projected: MoneyStatement | null;
@@ -335,6 +337,7 @@ function vendorView(world: World, state: DropState, withStops: boolean): VendorD
     ...c,
     service: { ...state.drop.service },
     approval: state.approval.state,
+    approvalOpen: state.approval.state === "pending" && world.now < state.drop.closesAt - APPROVAL_CUTOFF_MS,
     declineReason: state.approval.state === "declined" ? state.approval.reason : null,
     projected,
     statement: s?.kind === "succeeded" ? statement(s.units, s.finalPriceCents!) : null,
