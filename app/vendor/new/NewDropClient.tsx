@@ -419,7 +419,15 @@ function NewDropForm({ h }: { h: Hallway }) {
           </div>
 
           <div className="row">
-            <button type="submit" className="btn btn-primary" data-testid="create-submit" disabled={busy}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              data-testid="create-submit"
+              disabled={busy}
+              // Keep focus where it is on mousedown: otherwise the field's blur reveals its error,
+              // the layout shifts, and the click lands below the button and never submits.
+              onMouseDown={(e) => e.preventDefault()}
+            >
               {busy ? "Sending…" : "Send to the property manager"}
             </button>
             <span className="muted small">It stays hidden from residents until the manager approves it.</span>
