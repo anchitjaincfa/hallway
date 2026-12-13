@@ -31,13 +31,47 @@ test("Calloway header and stats come from the seed", async ({ page }) => {
 
   const closed = page.getByTestId("manager-closed");
   const bike = closed.getByTestId("manager-outcome-d-biketune");
-  await expect(bike.locator("p").nth(0)).toHaveText("Reached its goal. 18 units paid $45 each.");
-  await expect(bike.locator("p").nth(1)).toHaveText("Residents saved $450 together.");
+  await expect(bike.locator("p").nth(0)).toHaveText("Reached its goal. 18 units paid $45 each (simulated).");
+  await expect(bike.locator("p").nth(1)).toHaveText("Residents saved $450 together (simulated).");
   const pie = closed.getByTestId("manager-outcome-d-piebox");
   await expect(pie.locator("p").nth(0)).toHaveText("Goal missed. No one was charged.");
   await expect(pie.locator("p").nth(1)).toHaveText("7 of 12 units joined.");
-  await expect(page.getByTestId("manager-join-code")).toHaveText("CALLOWAY-410");
-  await expect(page.getByTestId("manager-blurb")).toHaveValue(/\/b\/calloway with the building code CALLOWAY-410\.$/);
+  await expect(page.getByText("Units signed up", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("manager-blurb")).toHaveValue(/at http:\/\/[^ ]+\/b\/calloway\.$/);
+  await expect(page.getByTestId("manager-blurb")).not.toHaveValue(/CALLOWAY-410|never who/);
+  await expect(page.locator("main")).not.toContainText("CALLOWAY-410");
+  await expect(page.getByText("Staff see how many units joined. They don't see which units.").first()).toBeVisible();
+});
+
+test("drops residents can see link to the resident view, others don't", async ({ page }) => {
+  await openManager(page);
+  // Open and closed drops in the visitor's own building link to the resident page.
+  const deepclean = page.getByTestId("manager-open").getByTestId("manager-resident-link-d-deepclean");
+  await expect(deepclean).toHaveText("See what residents see →");
+  await expect(deepclean).toHaveAttribute("href", "/b/calloway/d/d-deepclean");
+  await expect(page.getByTestId("manager-closed").getByTestId("manager-resident-link-d-biketune")).toHaveAttribute("href", "/b/calloway/d/d-biketune");
+  await expect(page.getByTestId("manager-closed").getByTestId("manager-resident-link-d-piebox")).toBeVisible();
+  // A pending drop is hidden from residents, so it has no link.
+  await expect(page.getByTestId("manager-resident-link-d-laundry")).toHaveCount(0);
+
+  await deepclean.click();
+  await expect(page).toHaveURL(/\/b\/calloway\/d\/d-deepclean$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("not-found")).toHaveCount(0);
+
+  // Declined drops never reach residents.
+  await page.goto("/manager");
+  const card = page.getByTestId("pending-d-laundry");
+  await card.getByTestId("decline-d-laundry").click();
+  await card.getByTestId("decline-reason").fill("We already have a laundry partner.");
+  await card.getByTestId("decline-submit").click();
+  await expect(page.getByTestId("manager-closed").getByTestId("drop-card-d-laundry")).toBeVisible();
+  await expect(page.getByTestId("manager-resident-link-d-laundry")).toHaveCount(0);
+
+  // Another building's resident pages are private to the demo resident, so no links there.
+  await page.getByTestId("manager-building-select").selectOption("b-linden");
+  await expect(page.getByTestId("manager-open").getByTestId("drop-card-d-linden-clean")).toBeVisible();
+  await expect(page.getByTestId("manager-resident-link-d-linden-clean")).toHaveCount(0);
 });
 
 test("approving a drop opens it to residents", async ({ page }) => {
@@ -122,7 +156,6 @@ test("switching to Linden Court changes the header and the numbers", async ({ pa
   await expect(page.getByTestId("manager-stat-units")).toHaveText("4");
   await expect(page.getByTestId("manager-open").getByTestId("drop-card-d-linden-clean")).toBeVisible();
   await expect(page.getByTestId("manager-pending").getByText("Nothing to review")).toBeVisible();
-  await expect(page.getByTestId("manager-join-code")).toHaveText("LINDEN-2215");
 
   // The choice persists across a reload.
   await page.reload();
@@ -133,7 +166,9 @@ test("poster renders a QR code for the building page", async ({ page }) => {
   await page.goto("/manager/poster");
   await expect(page.getByTestId("poster-qr").locator("svg")).toBeVisible();
   await expect(page.getByTestId("poster-url")).toHaveText(/\/b\/calloway$/);
-  await expect(page.getByTestId("poster-join-code")).toHaveText("CALLOWAY-410");
+  await expect(page.getByTestId("poster-scan-note")).toHaveText("Scanning the code is all a resident needs.");
+  await expect(page.locator("main")).not.toContainText("CALLOWAY-410");
+  await expect(page.locator("main")).toContainText("We put a hold on your card. You're charged only if enough neighbors join before the deadline.");
   await expect(page.getByRole("button", { name: "Print poster" })).toBeVisible();
 });
 
