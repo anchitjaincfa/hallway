@@ -12,7 +12,7 @@ const MARKS = [
 const money = (cents: number) => formatCents(cents, { compact: true });
 
 export function DropWindow() {
-  const label = `Example drop: Brightside Home Cleaning deep clean at The Calloway. Open, 11 of 30 units in, ${money(10900)} now, normally ${money(12500)}. 4 more units drops it to ${money(8900)}.`;
+  const label = `Example drop: Brightside Home Cleaning deep clean at The Calloway. Open, 11 of 30 units in, ${money(10900)} now, normally ${money(12500)}. With 4 more units, the price drops to ${money(8900)}.`;
   return (
     <div className={styles.window} role="img" aria-label={label} data-testid="landing-drop-window">
       <div className={styles.windowBar} aria-hidden="true">
@@ -47,7 +47,7 @@ export function DropWindow() {
           <span>
             <strong>11 of 30</strong> units in
           </span>
-          <span>4 more units drops it to {money(8900)}</span>
+          <span>With 4 more units, the price drops to {money(8900)}.</span>
         </div>
         <div className={styles.windowFoot}>Closes Fri, Dec 18, 11:59 PM</div>
       </div>

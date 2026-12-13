@@ -19,8 +19,8 @@ export default function Home() {
               {HERO_HEADLINE}
             </h1>
             <p className={styles.support}>
-              A local cleaner or farm posts a price for your building that drops as more units join, and nobody is
-              charged if too few join by the deadline.
+              A local cleaner or farm posts a drop, an offer for your building whose price falls as more units join,
+              and nobody is charged if too few join by the deadline.
             </p>
             <div className={styles.actions}>
               <Link className="btn btn-primary" href="/b/calloway" data-testid="landing-cta">
@@ -38,10 +38,10 @@ export default function Home() {
             <h2 id="ladder-heading">The price goes down as more units join</h2>
             <p className="muted">
               Here is the deep clean in our demo building. Brightside Home Cleaning normally charges {money(12500)}. For
-              The Calloway they posted a ladder of three prices, open to 30 units, with a deadline of Friday at 11:59 PM.
+              The Calloway they posted three price tiers, open to 30 units, with a deadline of Friday at 11:59 PM.
             </p>
             <p className="muted">
-              The goal is the first step: 8 units. Below that, the drop misses and nobody is charged. From 8 units up,
+              The goal is the first price tier: 8 units. Below that, the drop misses and nobody is charged. From 8 units up,
               every unit pays the same price, set by how many units are in when the deadline passes.
             </p>
           </div>
@@ -61,7 +61,7 @@ export default function Home() {
             <div className={`card ${styles.side}`}>
               <h3>For residents</h3>
               <p>
-                You see the offers your property manager has approved, with the price ladder and a countdown. You join
+                You see the offers your property manager has approved, with the price tiers and a countdown. You join
                 with your own card and can leave any time before the deadline. Other residents never see your unit
                 number.
               </p>
@@ -78,7 +78,7 @@ export default function Home() {
             <div className={`card ${styles.side}`}>
               <h3>For vendors</h3>
               <p>
-                You post one price ladder for one building. If the goal is reached, you get a stop sheet with units and
+                You post price tiers for one building. If the goal is reached, you get a stop sheet with units and
                 time slots, so one crew can work a full day in a single building. Hallway keeps an {PLATFORM_FEE_LABEL}{" "}
                 platform fee.
               </p>
@@ -105,7 +105,7 @@ export default function Home() {
             <li>
               <h3>You join and we place a hold</h3>
               <p>
-                The hold is for the first price on the ladder, {money(10900)} for the deep clean. That is the most you
+                The hold is for the first price tier, {money(10900)} for the deep clean. That is the most you
                 can be charged.
               </p>
             </li>
@@ -150,8 +150,8 @@ export default function Home() {
             </li>
             <li>
               <p>
-                Press Jump to next deadline in the demo bar until the deep clean has closed. Neighbors join, and one
-                leaves, along the way.
+                Press Jump to next deadline in the dark bar until the banner says the deep clean has closed. Neighbors
+                join, and one leaves, along the way.
               </p>
             </li>
             <li>
@@ -161,7 +161,10 @@ export default function Home() {
               </p>
             </li>
             <li>
-              <p>Switch to Property manager or Vendor in the menu to see the same drop from their side.</p>
+              <p>
+                Switch to Property manager or Vendor in the menu to see the same drop from their side. Each of those
+                pages has a See what residents see link that brings you back.
+              </p>
             </li>
           </ol>
         </div>
