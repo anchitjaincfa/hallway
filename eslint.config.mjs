@@ -23,11 +23,21 @@ export default defineConfig([
   ...nextCoreWebVitals,
   ...nextTypeScript,
   {
-    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
+    // Everything except the domain itself, tests and config is UI and must use the facade.
+    files: ["**/*.{ts,tsx,js,jsx,mjs}"],
+    ignores: ["lib/**", "tests/**", "*.config.{ts,mts,mjs,js}"],
     rules: {
       "no-restricted-imports": [
         "error",
         { patterns: [{ group: forbidden, message: BOUNDARY_MESSAGE }] },
+      ],
+      // no-restricted-imports does not see dynamic import(); this does.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression[source.value=/lib.(engine|seed|store)\\b/]",
+          message: BOUNDARY_MESSAGE,
+        },
       ],
     },
   },
