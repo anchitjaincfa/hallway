@@ -20,6 +20,10 @@ test("resident join → deadline → resident charge = manager outcome = vendor 
 
   await jumpUntil(page, "Fri, Dec 18, 11:59 PM");
 
+  // The demo bar banner reports the closing with counts, prices and only your own charge.
+  await expect(page.getByTestId("demo-notice")).toContainText("Goal reached: 15 units at $89 each. You were charged $89 (simulated).");
+  expect((await page.getByTestId("demo-notice").innerText()).match(/\b\d{1,2}[A-H]\b/g)).toBeNull();
+
   // Resident
   await expect(page.getByTestId("my-charge-d-deepclean")).toContainText("$89");
   await expect(page.getByTestId("my-charge-d-deepclean")).toContainText("$36");
